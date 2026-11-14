@@ -45,14 +45,14 @@ hemispec-gui
 python scripts/hemispec_gui_entry.py  # 等效的源码检出入口
 ```
 
-设置状态卡报告：
+**运行环境**状态条报告：
 
 - DGN 模型：已找到 / 未找到；
 - Glasser atlas：已找到 / 未找到；
 - 分类器包：已找到 / 未找到；
 - PyTorch：可用 / 未找到。
 
-选择包含 `*_GM_masked.nii.gz` 文件的文件夹或如 `derivatives/*_GM_masked.nii.gz` 的 glob，选择输出工作区，然后点击 **运行 HemiSpec**。日志打印每个文件的推理、计算和合并进度；**停止** 在当前文件完成后请求取消。
+选择包含 `*_GM_masked.nii.gz` 文件的文件夹或如 `derivatives/*_GM_masked.nii.gz` 的 glob，选择输出工作区，然后点击 **开始运行**。日志打印每个文件的推理、计算和合并进度；**停止** 在当前文件完成后请求取消。
 
 ROI 表导出是可选的。任意与输入网格一致的 atlas 可用于仅 ROI 导出。已发布分类器明确要求兼容的 Glasser 1.5 mm atlas 和标签表，左侧标签为 `1..180`，右侧为 `1001..1180`。仅需体素级/受试者级 ANS/RNS 图时取消勾选 **导出 ROI 表**。
 

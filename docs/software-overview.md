@@ -17,8 +17,8 @@ HemiSpec is organized as a package-first software ecosystem rather than a collec
 | Compiled app | HemiSpec Desktop / HemiSpec Model App | Build target | Optional folder distributions built from a source checkout. |
 
 <figure markdown="span">
-  ![HemiSpec GUI preview](assets/figures/hemispec-gui-preview.png){ width="100%" }
-  <figcaption>Current compact GUI preview with public-safe placeholder paths. The GUI is a thin launcher over `hemispec workflow`.</figcaption>
+  ![HemiSpec GUI](assets/figures/hemispec-gui-light.png){ width="100%" }
+  <figcaption>Current GUI, staged with public-safe placeholder paths, a simulated run, and the environment strip shown as ready. The GUI is a thin launcher over `hemispec workflow`.</figcaption>
 </figure>
 
 ## Current GUI scope

@@ -269,7 +269,7 @@ The CLI follows this rule for `models`, `infer`, `run`, `workflow`, `compute`,
 The compact GUI now follows the same rule through a single standard workflow surface:
 
 ```text
-Input GM maps -> Output workspace -> Optional ROI table -> Optional validation -> Run HemiSpec
+Input GM maps -> Output folder -> Optional analysis -> Run
 ```
 
 The GUI intentionally exposes only normal-user decisions. Model roots, devices, thresholds, suffix rules, classifier bundle paths, and TRT regexes remain encapsulated in documented defaults or available through CLI/API for advanced users. New workflow logic should be added to the API first, then exposed through CLI and GUI.

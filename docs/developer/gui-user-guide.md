@@ -28,9 +28,13 @@ T1-weighted NIfTI -> process_single_subject.sh -> *_GM_masked.nii.gz
 
 See [Input and preprocessing](../input-preprocessing.md).
 
-## Six GUI cards
+## Window layout
 
-### 1. Input GM maps
+The window has a configuration panel on the left and a run area on the right. Below a window width of 1060 px the same blocks stack into one scrolling column. The language switch and the theme menu are in the header.
+
+## Configuration panel
+
+### 01 Input GM maps
 
 Select a directory or enter a glob such as:
 
@@ -38,30 +42,37 @@ Select a directory or enter a glob such as:
 derivatives/*_GM_masked.nii.gz
 ```
 
-### 2. Output workspace
+The number of matching files appears next to the section title.
 
-Choose a new, empty output directory for each run. Final maps are written under `voxel_maps/`; tables and optional validation outputs use their own subdirectories.
+### 02 Output folder
 
-### 3. Setup status
+Choose a new, empty output directory for each run. Final maps are written under `voxel_maps/`; tables and optional validation outputs use their own subdirectories. **Open** opens the folder.
 
-Confirm that PyTorch and both DGN directions are available. Atlas and classifier rows are optional unless their corresponding options are enabled.
+### 03 Optional analysis
 
-### 4. Optional ROI table
+- **Export ROI table** — enable it only when an atlas and compatible label table are available. Switching it on reveals the **ROI atlas NIfTI** and **Label table** fields. The atlas must share the input-map grid and affine. A custom atlas is valid for ROI-only export. The released classifier instead requires its compatible Glasser 1.5 mm atlas, with labels `1..180` on the left and `1001..1180` on the right.
+- **Hemisphere-classifier validation** requires the compatible Glasser ROI features and a local classifier bundle from the Git LFS checkout; switching it on also switches on ROI table export. Current classifier cache download is incomplete; see [Data and models](../data-and-models.md#current-cache-download-boundary).
+- **Test–retest reliability (TRT)** requires at least two subjects with two scans each. The GUI uses its encapsulated default pattern, such as `sub-MSC001_run-01_GM_masked.nii.gz` and `sub-MSC001_run-02_GM_masked.nii.gz`; use the CLI when filenames such as `sub-001_run-01_GM_masked.nii.gz` require explicit regex/session flags.
+- **Keep intermediate files** preserves reconstructions and direction-specific maps for debugging, plus `intermediate/combined_maps/` for later standalone validation. Direction-specific maps use a different suffix contract.
 
-Enable ROI export only when an atlas and compatible label table are available. The atlas must share the input-map grid and affine. A custom atlas is valid for ROI-only export. The released classifier instead requires its compatible Glasser 1.5 mm atlas, with labels `1..180` on the left and `1001..1180` on the right.
+The line at the bottom of the panel names the primary output and, after a completed run, the folder that holds the final maps.
 
-### 5. Optional validation
+## Run area
 
-- **Hemisphere-classifier validation** requires the compatible Glasser ROI features and a local classifier bundle from the Git LFS checkout. Current classifier cache download is incomplete; see [Data and models](../data-and-models.md#current-cache-download-boundary).
-- **TRT reliability** requires at least two subjects with two scans each. The GUI uses its encapsulated default pattern, such as `sub-MSC001_run-01_GM_masked.nii.gz` and `sub-MSC001_run-02_GM_masked.nii.gz`; use the CLI when filenames such as `sub-001_run-01_GM_masked.nii.gz` require explicit regex/session flags.
-- **Keep intermediate outputs** preserves reconstructions and direction-specific maps for debugging, plus `intermediate/combined_maps/` for later standalone validation. Direction-specific maps use a different suffix contract.
+### Environment
 
-### 6. Run controls
+Confirm that the DGN models and PyTorch are ready. The atlas and classifier items are optional unless their corresponding options are enabled. An item that is partial or missing shows a status word and a detail line; use **Refresh** after changing the environment.
 
-Review or copy the equivalent CLI command, start or stop the workflow, inspect logs, and open the output directory.
+### Run
+
+**Run** starts the workflow and **Stop** requests a stop, which takes effect between major workflow stages. The status line shows the current stage, percent complete, and elapsed time. The flow diagram follows the five stages — L→R and R→L, then Merge, ROI, and Summary — and marks each one as pending, running, done, skipped, or failed.
+
+### Log and Equivalent CLI
+
+The **Log** tab streams the workflow output; **Copy log**, **Open output**, and **Clear Log** act on it. The **Equivalent CLI** tab shows the command that matches the current settings, with a **Copy** button. Starting a run switches back to the **Log** tab.
 
 ## Reproducibility
 
-Copy the displayed CLI command into the study record together with the HemiSpec commit/version, preprocessing script version, model bundle, atlas version, and enabled optional validation steps.
+Copy the command from the **Equivalent CLI** tab into the study record together with the HemiSpec commit/version, preprocessing script version, model bundle, atlas version, and enabled optional validation steps.
 
 ANS/RNS and the cross-hemispheric DGN framework originate from Wang et al. (2024); see [Citation](../citation.md).

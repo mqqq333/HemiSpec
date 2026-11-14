@@ -45,14 +45,14 @@ hemispec-gui
 python scripts/hemispec_gui_entry.py  # equivalent source-checkout entry
 ```
 
-The setup status card reports:
+The **Environment** strip reports:
 
 - DGN model: found / missing;
 - Glasser atlas: found / missing;
 - classifier bundle: found / missing;
 - PyTorch: available / missing.
 
-Choose either a folder containing `*_GM_masked.nii.gz` files or a glob such as `derivatives/*_GM_masked.nii.gz`, choose an output workspace, and click **Run HemiSpec**. The log prints per-file inference, compute, and merge progress; **Stop** requests cancellation after the current file.
+Choose either a folder containing `*_GM_masked.nii.gz` files or a glob such as `derivatives/*_GM_masked.nii.gz`, choose an output workspace, and click **Run**. The log prints per-file inference, compute, and merge progress; **Stop** requests cancellation after the current file.
 
 ROI table export is optional. Any atlas on the input grid may be used for ROI-only export. The released classifier specifically requires its compatible Glasser 1.5 mm atlas and label table, with labels `1..180` on the left and `1001..1180` on the right. Uncheck **Export ROI table** when you only need voxel-wise/subject-level ANS/RNS maps.
 

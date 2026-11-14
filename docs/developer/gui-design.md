@@ -12,14 +12,21 @@ The HemiSpec GUI is a compact `customtkinter` launcher over the same bilateral w
 
 ## User-visible workflow
 
-The current GUI contains six functional cards:
+The window has two areas: a configuration panel on the left and a run area on the right.
 
-1. **Input GM maps** — a directory or glob resolving to preprocessed `*_GM_masked.nii.gz` files.
-2. **Output workspace** — the destination for voxel maps, tables, validation results, and optional intermediates.
-3. **Setup status** — shallow checks for PyTorch, both DGN directions, optional atlas files, and the optional classifier bundle.
-4. **Optional ROI table** — atlas NIfTI and label-table paths.
-5. **Optional validation** — hemisphere classification, TRT reliability, and intermediate-output retention.
-6. **Run controls** — equivalent CLI command, run/stop controls, logs, copy command, and open-output actions.
+**Configuration panel** — three numbered sections, plus a summary line at the bottom that names the primary output:
+
+1. **01 Input GM maps** — a directory or glob resolving to preprocessed `*_GM_masked.nii.gz` files, with a live count of matching files.
+2. **02 Output folder** — the destination for voxel maps, tables, validation results, and optional intermediates.
+3. **03 Optional analysis** — four switches: ROI table export (which reveals the atlas NIfTI and label-table paths), hemisphere-classifier validation, test–retest reliability (TRT), and intermediate-file retention.
+
+**Run area** — three blocks:
+
+1. **Environment** — shallow checks for the DGN models (both directions), optional atlas files, the optional classifier bundle, and PyTorch. Details appear only for items that are partial or missing.
+2. **Run** — run/stop controls, the current stage with percent complete and elapsed time, and a flow diagram of the five workflow stages: L→R and R→L drawn as two branches that join at Merge, followed by ROI and Summary.
+3. **Log / Equivalent CLI** — two tabs: the streamed log, and the CLI command equivalent to the current settings, with copy, clear, and open-output actions.
+
+Below a window width of 1060 px the two areas stack into a single scrolling column.
 
 Hemisphere-classifier validation remains opt-in. Enabling it also enables ROI export because the classifier consumes ROI features.
 
@@ -58,6 +65,6 @@ The GUI performs only shallow setup checks before execution; it does not load la
 - Keep hidden defaults synchronized with CLI defaults and contract tests.
 - Do not add a GUI-only computation path.
 - Treat new advanced parameters as CLI/API options unless routine users must decide them.
-- Update the GUI user guide and screenshots whenever visible cards or labels change.
+- Update the GUI user guide and screenshots whenever visible sections, blocks, or labels change.
 
 ANS/RNS and the cross-hemispheric DGN framework originate from Wang et al. (2024); see [Citation](../citation.md).
