@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../assets/images/hemispec-logo.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
     
     
       
@@ -1791,15 +1791,20 @@
 <li>keep logs, cancellation, and output-folder access visible.</li>
 </ul>
 <h2 id="user-visible-workflow">User-visible workflow<a class="headerlink" href="#user-visible-workflow" title="Permanent link">&para;</a></h2>
-<p>The current GUI contains six functional cards:</p>
+<p>The window has two areas: a configuration panel on the left and a run area on the right.</p>
+<p><strong>Configuration panel</strong> — three numbered sections, plus a summary line at the bottom that names the primary output:</p>
 <ol>
-<li><strong>Input GM maps</strong> — a directory or glob resolving to preprocessed <code>*_GM_masked.nii.gz</code> files.</li>
-<li><strong>Output workspace</strong> — the destination for voxel maps, tables, validation results, and optional intermediates.</li>
-<li><strong>Setup status</strong> — shallow checks for PyTorch, both DGN directions, optional atlas files, and the optional classifier bundle.</li>
-<li><strong>Optional ROI table</strong> — atlas NIfTI and label-table paths.</li>
-<li><strong>Optional validation</strong> — hemisphere classification, TRT reliability, and intermediate-output retention.</li>
-<li><strong>Run controls</strong> — equivalent CLI command, run/stop controls, logs, copy command, and open-output actions.</li>
+<li><strong>01 Input GM maps</strong> — a directory or glob resolving to preprocessed <code>*_GM_masked.nii.gz</code> files, with a live count of matching files.</li>
+<li><strong>02 Output folder</strong> — the destination for voxel maps, tables, validation results, and optional intermediates.</li>
+<li><strong>03 Optional analysis</strong> — four switches: ROI table export (which reveals the atlas NIfTI and label-table paths), hemisphere-classifier validation, test–retest reliability (TRT), and intermediate-file retention.</li>
 </ol>
+<p><strong>Run area</strong> — three blocks:</p>
+<ol>
+<li><strong>Environment</strong> — shallow checks for the DGN models (both directions), optional atlas files, the optional classifier bundle, and PyTorch. Details appear only for items that are partial or missing.</li>
+<li><strong>Run</strong> — run/stop controls, the current stage with percent complete and elapsed time, and a flow diagram of the five workflow stages: L→R and R→L drawn as two branches that join at Merge, followed by ROI and Summary.</li>
+<li><strong>Log / Equivalent CLI</strong> — two tabs: the streamed log, and the CLI command equivalent to the current settings, with copy, clear, and open-output actions.</li>
+</ol>
+<p>Below a window width of 1060 px the two areas stack into a single scrolling column.</p>
 <p>Hemisphere-classifier validation remains opt-in. Enabling it also enables ROI export because the classifier consumes ROI features.</p>
 <h2 id="encapsulated-defaults">Encapsulated defaults<a class="headerlink" href="#encapsulated-defaults" title="Permanent link">&para;</a></h2>
 <p>The GUI intentionally hides:</p>
@@ -1828,7 +1833,7 @@
 <li>Keep hidden defaults synchronized with CLI defaults and contract tests.</li>
 <li>Do not add a GUI-only computation path.</li>
 <li>Treat new advanced parameters as CLI/API options unless routine users must decide them.</li>
-<li>Update the GUI user guide and screenshots whenever visible cards or labels change.</li>
+<li>Update the GUI user guide and screenshots whenever visible sections, blocks, or labels change.</li>
 </ul>
 <p>ANS/RNS and the cross-hemispheric DGN framework originate from Wang et al. (2024); see <a href="../../citation/">Citation</a>.</p>
 
@@ -1884,7 +1889,7 @@
       <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

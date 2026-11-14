@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../assets/images/hemispec-logo.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
     
     
       
@@ -1812,14 +1812,14 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>hemispec-gui
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>python<span class="w"> </span>scripts/hemispec_gui_entry.py<span class="w">  </span><span class="c1"># 等效的源码检出入口</span>
 </code></pre></div>
-<p>设置状态卡报告：</p>
+<p><strong>运行环境</strong>状态条报告：</p>
 <ul>
 <li>DGN 模型：已找到 / 未找到；</li>
 <li>Glasser atlas：已找到 / 未找到；</li>
 <li>分类器包：已找到 / 未找到；</li>
 <li>PyTorch：可用 / 未找到。</li>
 </ul>
-<p>选择包含 <code>*_GM_masked.nii.gz</code> 文件的文件夹或如 <code>derivatives/*_GM_masked.nii.gz</code> 的 glob，选择输出工作区，然后点击 <strong>运行 HemiSpec</strong>。日志打印每个文件的推理、计算和合并进度；<strong>停止</strong> 在当前文件完成后请求取消。</p>
+<p>选择包含 <code>*_GM_masked.nii.gz</code> 文件的文件夹或如 <code>derivatives/*_GM_masked.nii.gz</code> 的 glob，选择输出工作区，然后点击 <strong>开始运行</strong>。日志打印每个文件的推理、计算和合并进度；<strong>停止</strong> 在当前文件完成后请求取消。</p>
 <p>ROI 表导出是可选的。任意与输入网格一致的 atlas 可用于仅 ROI 导出。已发布分类器明确要求兼容的 Glasser 1.5 mm atlas 和标签表，左侧标签为 <code>1..180</code>，右侧为 <code>1001..1180</code>。仅需体素级/受试者级 ANS/RNS 图时取消勾选 <strong>导出 ROI 表</strong>。</p>
 <h2 id="cli">CLI 路径<a class="headerlink" href="#cli" title="Permanent link">&para;</a></h2>
 <p>首先确认 HemiSpec 发现了两个 DGN 方向：</p>
@@ -1905,7 +1905,7 @@
       <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

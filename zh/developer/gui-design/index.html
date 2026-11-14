@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../assets/images/hemispec-logo.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
     
     
       
@@ -1791,15 +1791,20 @@
 <li>日志、取消和打开输出目录等操作保持可见。</li>
 </ul>
 <h2 id="_2">用户可见工作流<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>当前 GUI 包含六个功能卡片：</p>
+<p>窗口分为两个区域：左侧为配置面板，右侧为运行区。</p>
+<p><strong>配置面板</strong> — 三个带编号的分区，面板底部另有一行摘要标明主要输出：</p>
 <ol>
-<li><strong>输入 GM 图</strong> — 目录或 glob，解析为预处理后的 <code>*_GM_masked.nii.gz</code> 文件。</li>
-<li><strong>输出工作区</strong> — 体素图、表格、验证结果和可选中间文件的目标目录。</li>
-<li><strong>设置状态</strong> — 浅层检查 PyTorch、两个 DGN 方向、可选 atlas 文件和可选分类器包。</li>
-<li><strong>可选 ROI 表</strong> — atlas NIfTI 与标签表路径。</li>
-<li><strong>可选验证</strong> — 半球分类、TRT 可靠性和保留中间输出。</li>
-<li><strong>运行控制</strong> — 等价 CLI 命令、运行/停止、日志、复制命令和打开输出目录。</li>
+<li><strong>01 输入灰质图</strong> — 目录或 glob，解析为预处理后的 <code>*_GM_masked.nii.gz</code> 文件，并实时显示匹配的文件数。</li>
+<li><strong>02 输出文件夹</strong> — 体素图、表格、验证结果和可选中间文件的目标目录。</li>
+<li><strong>03 可选分析</strong> — 四个开关：导出 ROI 表（开启后显示 atlas NIfTI 与标签表路径）、半球分类器验证、重测信度（TRT）和保留中间文件。</li>
 </ol>
+<p><strong>运行区</strong> — 三个区块：</p>
+<ol>
+<li><strong>运行环境</strong> — 浅层检查 DGN 模型（两个方向）、可选 atlas 文件、可选分类器包和 PyTorch；仅对部分缺失或缺失的项目显示详情。</li>
+<li><strong>运行</strong> — 运行/停止控制、当前阶段及其完成百分比与耗时，以及五个工作流阶段的流程图：左→右与右→左画成两条分支，在“合并”处汇合，其后为 ROI 和汇总。</li>
+<li><strong>日志 / 等效命令行</strong> — 两个标签页：持续输出的日志，以及与当前设置等价的 CLI 命令，并提供复制、清空和打开输出目录操作。</li>
+</ol>
+<p>窗口宽度小于 1060 px 时，两个区域合并为一个可滚动的单列。</p>
 <p>半球分类器验证保持为选择性启用。启用分类器时也会启用 ROI 导出，因为分类器使用 ROI 特征。</p>
 <h2 id="_3">封装的默认参数<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
 <p>GUI 有意隐藏：</p>
@@ -1828,7 +1833,7 @@
 <li>隐藏默认值必须与 CLI 默认值和契约测试同步；</li>
 <li>不要增加 GUI 专用计算路径；</li>
 <li>新增高级参数默认作为 CLI/API 选项，除非常规用户必须作出该决策；</li>
-<li>可见卡片或标签变化时，同步更新 GUI 用户指南和截图。</li>
+<li>可见分区、区块或标签变化时，同步更新 GUI 用户指南和截图。</li>
 </ul>
 <p>ANS/RNS 与跨半球 DGN 框架源自 Wang 等人（2024），详见<a href="../../citation/">引用</a>。</p>
 
@@ -1884,7 +1889,7 @@
       <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

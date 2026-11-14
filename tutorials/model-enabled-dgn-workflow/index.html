@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../assets/images/hemispec-logo.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
     
     
       
@@ -1812,14 +1812,14 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>hemispec-gui
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>python<span class="w"> </span>scripts/hemispec_gui_entry.py<span class="w">  </span><span class="c1"># equivalent source-checkout entry</span>
 </code></pre></div>
-<p>The setup status card reports:</p>
+<p>The <strong>Environment</strong> strip reports:</p>
 <ul>
 <li>DGN model: found / missing;</li>
 <li>Glasser atlas: found / missing;</li>
 <li>classifier bundle: found / missing;</li>
 <li>PyTorch: available / missing.</li>
 </ul>
-<p>Choose either a folder containing <code>*_GM_masked.nii.gz</code> files or a glob such as <code>derivatives/*_GM_masked.nii.gz</code>, choose an output workspace, and click <strong>Run HemiSpec</strong>. The log prints per-file inference, compute, and merge progress; <strong>Stop</strong> requests cancellation after the current file.</p>
+<p>Choose either a folder containing <code>*_GM_masked.nii.gz</code> files or a glob such as <code>derivatives/*_GM_masked.nii.gz</code>, choose an output workspace, and click <strong>Run</strong>. The log prints per-file inference, compute, and merge progress; <strong>Stop</strong> requests cancellation after the current file.</p>
 <p>ROI table export is optional. Any atlas on the input grid may be used for ROI-only export. The released classifier specifically requires its compatible Glasser 1.5 mm atlas and label table, with labels <code>1..180</code> on the left and <code>1001..1180</code> on the right. Uncheck <strong>Export ROI table</strong> when you only need voxel-wise/subject-level ANS/RNS maps.</p>
 <h2 id="cli-path">CLI path<a class="headerlink" href="#cli-path" title="Permanent link">&para;</a></h2>
 <p>First confirm that HemiSpec discovers both DGN directions:</p>
@@ -1905,7 +1905,7 @@
       <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
