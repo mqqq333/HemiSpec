@@ -1255,3 +1255,210 @@ def test_window_icon_ignores_theme_marks(_restore_default_theme, monkeypatch) ->
         assert gui_icon_path("hemispec.ico") is not None
     finally:
         app.destroy()
+
+
+# ------------------------------------------------------------- layout redesign
+def _grid_master(widget) -> str:
+    return str(widget.grid_info()["in"])
+
+
+def _canvas_texts(canvas) -> list[str]:
+    return [
+        canvas.itemcget(item, "text")
+        for item in canvas.find_all()
+        if canvas.type(item) == "text"
+    ]
+
+
+def test_layout_constants_keep_the_single_column_breakpoint() -> None:
+    assert gui_module.RESPONSIVE_BREAKPOINT == 1060
+    assert gui_module.CONFIG_PANEL_WIDTH == 500
+    assert gui_module.CONFIG_PANEL_WIDTH < gui_module.MIN_WINDOW_SIZE[0]
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_blocks_move_between_panel_and_single_column() -> None:
+    app = _make_gui()
+    try:
+        assert set(app._cards) == {"input_output", "optional", "cli", "environment", "run", "log"}
+        assert app._layout_mode == "two"
+        # Blocks sit in the scrolling inner frame, not in its outer wrapper.
+        for name in ("input_output", "optional"):
+            assert _grid_master(app._cards[name]) == str(app._left_scroll)
+            assert app._cards[name].cget("border_width") == 0
+        for name in ("environment", "run"):
+            assert _grid_master(app._cards[name]) == str(app._right_column)
+        assert _grid_master(app._tabs_panel) == str(app._right_column)
+        assert _grid_master(app._summary_bar) == str(app._config_panel)
+
+        app._apply_layout_mode("single")
+        for name in ("input_output", "optional", "environment", "run"):
+            assert _grid_master(app._cards[name]) == str(app._single_scroll)
+        assert _grid_master(app._tabs_panel) == str(app._single_scroll)
+        assert _grid_master(app._summary_bar) == str(app._body)
+        assert app._cards["input_output"].cget("border_width") == 1
+        assert app._cards["optional"].cget("border_width") == 1
+
+        app._apply_layout_mode("two")
+        assert _grid_master(app._cards["optional"]) == str(app._left_scroll)
+        assert app._cards["input_output"].cget("border_width") == 0
+    finally:
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_tabs_keep_both_text_boxes_alive_and_keyboard_reachable(monkeypatch) -> None:
+    app = _make_gui()
+    try:
+        assert app._active_tab == "log"
+        assert app._cards["log"].winfo_manager() == "grid"
+        assert app._cards["cli"].winfo_manager() == ""
+        assert app._tab_tools["log"].winfo_manager() == "grid"
+        assert app._tab_tools["cli"].winfo_manager() == ""
+        cli_before = app.cli_box.get("1.0", "end-1c")
+        assert cli_before
+
+        app._select_tab("cli")
+        assert app._active_tab == "cli"
+        assert app._cards["cli"].winfo_manager() == "grid"
+        assert app._cards["log"].winfo_manager() == ""
+        assert app._tab_tools["cli"].winfo_manager() == "grid"
+        assert app._tab_tools["log"].winfo_manager() == ""
+        assert app.cli_box.get("1.0", "end-1c") == cli_before
+
+        # The hidden log box keeps receiving output, and Copy still works.
+        app._log("[workflow] written while the CLI tab is open\n")
+        assert "written while the CLI tab is open" in app.log_box.get("1.0", "end-1c")
+        monkeypatch.setattr(app, "clipboard_clear", lambda: None)
+        monkeypatch.setattr(app, "clipboard_append", lambda text: None)
+        app._copy_cli()
+        assert app.copy_button.cget("text") == "Copied ✓"
+
+        for name in ("log", "cli"):
+            canvas = app._tab_buttons[name]._canvas
+            assert str(canvas.cget("takefocus")) == "1"
+            assert canvas.bind("<Return>")
+            assert canvas.bind("<space>")
+        assert app._tab_buttons["log"].cget("text") == "Log"
+        assert app._tab_buttons["cli"].cget("text") == "Equivalent CLI"
+        getattr(app._tab_buttons["log"], "_hemispec_keyboard_invoke")()
+        assert app._active_tab == "log"
+        assert app._cards["log"].winfo_manager() == "grid"
+    finally:
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_starting_a_run_returns_to_the_log_tab(tmp_path: Path, monkeypatch) -> None:
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    (inputs / "sub-001_GM_masked.nii.gz").write_bytes(b"nifti")
+
+    class FakeThread:
+        def __init__(self, target: object, args: tuple[object, ...], daemon: bool) -> None:
+            self._args = args
+
+        def start(self) -> None:
+            return None
+
+    monkeypatch.setattr(gui_module.threading, "Thread", FakeThread)
+    app = _make_gui()
+    try:
+        app.vars["input_glob"].set(str(inputs / "*_GM_masked.nii.gz"))
+        app.vars["out_dir"].set(str(tmp_path / "out"))
+        app._select_tab("cli")
+        app._run_clicked()
+        assert app.is_running is True
+        assert app._active_tab == "log"
+        # While running, Run reads "Running…" and is disabled.
+        assert app.run_button.cget("text") == "Running…"
+        assert str(app.run_button.cget("state")) == "disabled"
+    finally:
+        app.is_running = False
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_environment_strip_shows_details_only_for_partial_or_missing(monkeypatch) -> None:
+    app = _make_gui()
+    try:
+        assert app.mode_badge.master is app._cards["environment"]
+        assert app.refresh_button.master is app._cards["environment"]
+
+        monkeypatch.setattr(
+            gui_module, "runtime_status_state", lambda item, classifier_required=False: "ready"
+        )
+        app._refresh_runtime_status()
+        assert len(app._asset_items) == 4
+        assert app.asset_detail_frame.winfo_children() == []
+        assert app.asset_detail_frame.winfo_manager() == ""
+
+        monkeypatch.setattr(
+            gui_module,
+            "runtime_status_state",
+            lambda item, classifier_required=False: "optional" if item.key == "classifier" else "ready",
+        )
+        app._refresh_runtime_status()
+        assert app.asset_detail_frame.winfo_children() == []
+        assert app.asset_detail_frame.winfo_manager() == ""
+
+        states = {"dgn": "missing", "atlas": "partial"}
+        monkeypatch.setattr(
+            gui_module,
+            "runtime_status_state",
+            lambda item, classifier_required=False: states.get(item.key, "ready"),
+        )
+        app._refresh_runtime_status()
+        details = [child.cget("text") for child in app.asset_detail_frame.winfo_children()]
+        assert sorted(detail.split(":")[0] for detail in details) == ["Atlas", "DGN models"]
+        assert app.asset_detail_frame.winfo_manager() == "grid"
+        assert len(app._asset_items) == 4
+    finally:
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_flow_diagram_keeps_the_five_stepper_nodes_and_states() -> None:
+    nodes = gui_module.STEPPER_NODES
+    assert nodes == ("l_to_r", "r_to_l", "merge", "roi", "summary")
+    app = _make_gui()
+    try:
+        stepper = app.stepper
+        canvas = stepper._stepper_canvas
+        assert [stepper.node_state(node) for node in nodes] == ["pending"] * 5
+        expected_height = round(gui_module.FLOW_HEIGHT * gui_module._widget_scaling(stepper))
+        assert int(canvas.cget("height")) == expected_height
+        texts = _canvas_texts(canvas)
+        for label in ("L→R", "R→L", "Merge", "ROI", "Summary"):
+            assert label in texts
+
+        app._apply_stepper_stage("r_to_l", ProgressUpdate(stage="r_to_l", current=12, total=24))
+        assert [stepper.node_state(node) for node in nodes] == [
+            "done", "active", "pending", "pending", "pending",
+        ]
+        assert "12/24" in _canvas_texts(canvas)
+
+        app.vars["export_roi_table"].set(False)
+        stepper.reset(False)
+        assert stepper.node_state("roi") == "skipped"
+        assert "skipped" in _canvas_texts(canvas)
+        app._apply_stepper_stage("summary")
+        assert [stepper.node_state(node) for node in nodes] == [
+            "done", "done", "done", "skipped", "active",
+        ]
+        app._stepper_finished("done")
+        assert [stepper.node_state(node) for node in nodes] == [
+            "done", "done", "done", "skipped", "done",
+        ]
+
+        stepper.set_language("zh")
+        texts = _canvas_texts(canvas)
+        for label in ("左→右", "右→左", "合并", "汇总", "跳过"):
+            assert label in texts
+    finally:
+        app.destroy()
