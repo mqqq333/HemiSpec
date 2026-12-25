@@ -5,6 +5,7 @@ import importlib.resources
 import importlib.util
 import io
 import locale
+import math
 import os
 import queue
 import re
@@ -301,7 +302,6 @@ STAGE_MIN_WIDTH = 480
 # Toggle capsule geometry in logical units.
 TOGGLE_TRACK_W = 40
 TOGGLE_TRACK_H = 22
-TOGGLE_RADIUS = 11
 TOGGLE_KNOB = 16
 TOGGLE_INSET = 3
 TOGGLE_FOCUS_RING = 2
@@ -1661,7 +1661,9 @@ class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ign
     def _stadium_fill(canvas: tk.Canvas, x0: float, y0: float, x1: float, y1: float, radius: float, fill: str) -> None:
         canvas.create_oval(x0, y0, x0 + 2 * radius, y1, fill=fill, outline="")
         canvas.create_oval(x1 - 2 * radius, y0, x1, y1, fill=fill, outline="")
-        canvas.create_rectangle(x0 + radius, y0, x1 - radius, y1, fill=fill, outline="")
+        # On Windows, Tk leaves out a rectangle's last row, but not an oval's.
+        extra = 1 if canvas.tk.call("tk", "windowingsystem") == "win32" else 0
+        canvas.create_rectangle(x0 + radius, y0, x1 - radius, y1 + extra, fill=fill, outline="")
 
     @staticmethod
     def _stadium_outline(
@@ -1680,15 +1682,19 @@ class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ign
         canvas.create_arc(
             x1 - 2 * radius, y0, x1, y1, start=270, extent=180, style="arc", outline=color, width=width
         )
-        canvas.create_line(x0 + radius, y0 + width / 2, x1 - radius, y0 + width / 2, fill=color, width=width)
-        canvas.create_line(x0 + radius, y1 - width / 2, x1 - radius, y1 - width / 2, fill=color, width=width)
+        # Tk centers an arc's stroke on its box, so the straight edges sit there too.
+        canvas.create_line(x0 + radius, y0, x1 - radius, y0, fill=color, width=width)
+        canvas.create_line(x0 + radius, y1, x1 - radius, y1, fill=color, width=width)
 
     def _redraw(self) -> None:
         scale = _widget_scaling(self)
-        ring = TOGGLE_FOCUS_RING
-        width = int(round((TOGGLE_TRACK_W + 2 * ring) * scale))
+        # Whole pixels: Tk rounds arcs, ovals, and lines differently.
+        track_w, track_h = round(TOGGLE_TRACK_W * scale), round(TOGGLE_TRACK_H * scale)
+        gap = max(1, round(scale))
+        margin = gap + math.ceil(scale)  # the focus ring's offset plus half its stroke
+        width = track_w + 2 * margin + 1
         # Spec section 7.3: hit target is at least 28 logical units tall.
-        height = int(round(max(TOGGLE_TRACK_H + 2 * ring, 28) * scale))
+        height = max(track_h + 2 * margin + 1, round(28 * scale))
         canvas = self._toggle_canvas
         try:
             if int(canvas.cget("width") or 0) != width or int(canvas.cget("height") or 0) != height:
@@ -1705,22 +1711,13 @@ class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ign
         else:
             track, border, knob = FIELD, (INK if self._hover else CONTROL), CONTROL
 
-        x0 = ring * scale
-        y0 = (height - TOGGLE_TRACK_H * scale) / 2
-        x1 = x0 + TOGGLE_TRACK_W * scale
-        y1 = y0 + TOGGLE_TRACK_H * scale
-        radius = TOGGLE_RADIUS * scale
+        x0, y0 = margin, (height - track_h) // 2
+        x1, y1 = x0 + track_w, y0 + track_h
+        radius = round(track_h / 2)
 
         if self._focused and self._enabled:
             self._stadium_outline(
-                canvas,
-                x0 - 1 * scale,
-                y0 - 1 * scale,
-                x1 + 1 * scale,
-                y1 + 1 * scale,
-                radius + 1 * scale,
-                FOCUS,
-                2 * scale,
+                canvas, x0 - gap, y0 - gap, x1 + gap, y1 + gap, radius + gap, FOCUS, 2 * scale
             )
         self._stadium_fill(canvas, x0, y0, x1, y1, radius, track)
         if border:
