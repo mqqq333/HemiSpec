@@ -9,7 +9,7 @@ hide:
 <div>
 <p class="hs-kicker">Hemisphere-specific neuroimaging toolkit</p>
 <h1>HemiSpec</h1>
-<p class="hs-credit"><img src="assets/images/hemispec-logo.svg" alt="" width="16" height="16"><span>by <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong></span></p>
+<p class="hs-credit"><img src="assets/images/hemispec-logo-porcelain.svg" alt="" width="16" height="16"><span>by <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong></span></p>
 </div>
 <div>
 <p class="hs-intro">HemiSpec is a research-software toolkit for converting preprocessed gray-matter maps into bilateral reconstruction-derived hemispheric measures: <strong>ANS</strong> (absolute neuroanatomical specificity) and <strong>RNS</strong> (relative neuroanatomical specificity).</p>
@@ -18,8 +18,8 @@ hide:
 </div>
 <div class="hs-shot">
 <div class="hs-shot__bar">HemiSpec — ANS/RNS Generation Workbench</div>
-<img class="hs-shot__light" src="assets/figures/hemispec-gui-light.png" alt="HemiSpec desktop workbench: configuration on the left; run status, flow diagram and log on the right" width="1550" height="1000">
-<img class="hs-shot__dark" src="assets/figures/hemispec-gui-dark.png" alt="HemiSpec desktop workbench: configuration on the left; run status, flow diagram and log on the right" width="1550" height="1000">
+<img class="hs-shot__light" src="assets/figures/hemispec-gui-light.png" alt="HemiSpec desktop workbench: settings on the left; on the right, the current step above a brain section that is colored in as scans finish" width="1550" height="1000">
+<img class="hs-shot__dark" src="assets/figures/hemispec-gui-dark.png" alt="HemiSpec desktop workbench: settings on the left; on the right, the current step above a brain section that is colored in as scans finish" width="1550" height="1000">
 </div>
 <p class="hs-shot__note">Screenshot staged for demonstration: placeholder paths, a simulated run, and the environment strip shown as ready.</p>
 <div class="hs-boundary"><b>Input boundary</b><p>HemiSpec does <strong>not</strong> accept raw T1-weighted MRI directly as DGN input. First convert each T1 image into an MNI152 1.5 mm masked gray-matter map (<code>*_GM_masked.nii.gz</code>) using the documented FSL preprocessing workflow.</p></div>

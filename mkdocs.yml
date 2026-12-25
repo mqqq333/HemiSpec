@@ -12,8 +12,8 @@ theme:
   name: material
   language: en
   font: false
-  logo: assets/images/hemispec-logo.svg
-  favicon: assets/images/hemispec-logo.svg
+  logo: assets/images/hemispec-logo-porcelain.svg
+  favicon: assets/images/hemispec-logo-porcelain.svg
   features:
     - navigation.sections
     - navigation.top

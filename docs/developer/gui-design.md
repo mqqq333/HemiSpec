@@ -12,21 +12,31 @@ The HemiSpec GUI is a compact `customtkinter` launcher over the same bilateral w
 
 ## User-visible workflow
 
-The window has two areas: a configuration panel on the left and a run area on the right.
+The window has two areas at every size: a settings column on the left and a run area on the right.
 
-**Configuration panel** — three numbered sections, plus a summary line at the bottom that names the primary output:
+**Settings column**
 
-1. **01 Input GM maps** — a directory or glob resolving to preprocessed `*_GM_masked.nii.gz` files, with a live count of matching files.
-2. **02 Output folder** — the destination for voxel maps, tables, validation results, and optional intermediates.
-3. **03 Optional analysis** — four switches: ROI table export (which reveals the atlas NIfTI and label-table paths), hemisphere-classifier validation, test–retest reliability (TRT), and intermediate-file retention.
+1. **Gray-matter maps** — a directory or glob resolving to preprocessed `*_GM_masked.nii.gz` files, with a live count of matching files.
+2. **Save results to** — the destination for voxel maps, tables, validation results, and optional intermediates.
+3. **Options** — four switches: ROI table (which names the atlas in use and opens the atlas and label-table paths on request), hemisphere classifier check, test–retest reliability, and intermediate-file retention.
+4. **Environment** — shallow checks for the DGN models (both directions), atlas files, the classifier bundle, and PyTorch. Guidance appears only for items that are partial or missing.
 
-**Run area** — three blocks:
+A footer that never scrolls away holds the most serious environment message and the **Run** and **Stop** buttons. The settings are locked while a run is in progress.
 
-1. **Environment** — shallow checks for the DGN models (both directions), optional atlas files, the optional classifier bundle, and PyTorch. Details appear only for items that are partial or missing.
-2. **Run** — run/stop controls, the current stage with percent complete and elapsed time, and a flow diagram of the five workflow stages: L→R and R→L drawn as two branches that join at Merge, followed by ROI and Summary.
-3. **Log / Equivalent CLI** — two tabs: the streamed log, and the CLI command equivalent to the current settings, with copy, clear, and open-output actions.
+**Run area**
 
-Below a window width of 1060 px the two areas stack into a single scrolling column.
+1. **Headline and progress** — what is happening, how many files are done, the percentage of the current step, the elapsed time, and the current file. There is no estimate of the remaining time.
+2. **Step rail** — every workflow step in order, each with its own progress segment: right hemisphere (L→R), left hemisphere (R→L), merge, ROI table, and summary, plus the classifier and test–retest steps when they are switched on.
+3. **Brain section** — a drawn coronal section. Each hemisphere is colored from the midline outward as its scans are reconstructed, with a count beside it.
+4. **Log and command** — a drawer below the section. It opens by itself when a run fails.
+
+## Progress display rules
+
+- The section shows only the two reconstruction passes. It is full before the run is finished, so the headline and the rail carry the state of the whole run.
+- The section is an illustration, not data. The caption that says so is always visible while the section is.
+- A file counts as finished when the log reports `done`, not when it reports `start`.
+- A step that the run passed without reporting it is shown as skipped, never as done.
+- Blue is the left hemisphere and purple the right in both themes. Red is reserved for failures. Every state also has a word or a symbol.
 
 Hemisphere-classifier validation remains opt-in. Enabling it also enables ROI export because the classifier consumes ROI features.
 
@@ -57,7 +67,13 @@ The generated CLI preview is derived from the same workflow configuration. Contr
 
 ## Runtime behavior
 
-The GUI performs only shallow setup checks before execution; it does not load large checkpoints during status refresh. A background worker runs the workflow so the interface can stream logs and accept cancellation. Cancellation is cooperative and checked between major workflow stages.
+The GUI performs only shallow setup checks before execution; it does not load large checkpoints during status refresh. A background worker runs the workflow so the interface can stream logs and accept cancellation. Cancellation is cooperative: it is checked before each file and between workflow stages. Files already written stay in the output folder, and a new run starts from the first scan.
+
+## Code layout
+
+- `src/hemispec/gui.py` — themes, translations, settings, run state, and the worker thread.
+- `src/hemispec/gui_stage.py` — the two canvases of the run area, `SectionView` and `StepRail`.
+- `src/hemispec/resources/gui/section_cells.npz` — the points of the section, derived from the ICBM 2009a Nonlinear Symmetric template. Keep `section_cells.LICENSE.txt` next to it. Without this file or without Pillow, the GUI shows the counts and the rail only.
 
 ## Maintenance rules
 
@@ -65,6 +81,6 @@ The GUI performs only shallow setup checks before execution; it does not load la
 - Keep hidden defaults synchronized with CLI defaults and contract tests.
 - Do not add a GUI-only computation path.
 - Treat new advanced parameters as CLI/API options unless routine users must decide them.
-- Update the GUI user guide and screenshots whenever visible sections, blocks, or labels change.
+- Update the GUI user guide and screenshots whenever visible sections, steps, or labels change.
 
 ANS/RNS and the cross-hemispheric DGN framework originate from Wang et al. (2024); see [Citation](../citation.md).

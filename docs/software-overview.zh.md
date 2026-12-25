@@ -18,7 +18,7 @@ HemiSpec 被组织为软件包优先的生态系统，而非一组独立脚本�
 
 <figure markdown="span">
   ![HemiSpec GUI](assets/figures/hemispec-gui-light.png){ width="100%" }
-  <figcaption>当前 GUI 界面，演示状态：使用公开安全的占位符路径和模拟运行，运行环境状态显示为全部就绪。GUI 是 `hemispec workflow` 之上的薄层启动器。</figcaption>
+  <figcaption>当前 GUI 界面，演示状态：使用公开安全的占位符路径和模拟运行，运行环境状态显示为全部就绪。颜色只表示完成进度，不是测量结果。GUI 是 `hemispec workflow` 之上的薄层启动器。</figcaption>
 </figure>
 
 ## 当前 GUI 范围

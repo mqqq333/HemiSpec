@@ -18,7 +18,7 @@ HemiSpec is organized as a package-first software ecosystem rather than a collec
 
 <figure markdown="span">
   ![HemiSpec GUI](assets/figures/hemispec-gui-light.png){ width="100%" }
-  <figcaption>Current GUI, staged with public-safe placeholder paths, a simulated run, and the environment strip shown as ready. The GUI is a thin launcher over `hemispec workflow`.</figcaption>
+  <figcaption>Current GUI, staged with public-safe placeholder paths, a simulated run, and the environment shown as ready. The colors show finished scans, not a measurement. The GUI is a thin launcher over `hemispec workflow`.</figcaption>
 </figure>
 
 ## Current GUI scope

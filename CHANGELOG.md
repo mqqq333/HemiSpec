@@ -4,6 +4,26 @@ All notable changes to HemiSpec will be recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- GUI run area with a coronal brain section that is colored in as scans finish, one count per hemisphere, and a step rail that covers every workflow step, including the classifier and test–retest steps.
+- GUI warning above the Run button for the most serious environment problem.
+
+### Changed
+
+- GUI redesigned as a settings column and a run area, with light and dark themes that replace the four earlier color themes. The settings are locked while a run is in progress.
+- GUI progress counts a file only after it is finished, names the step a percentage belongs to, and shows hours for runs longer than 60 minutes.
+- A failed GUI run names the step and scan in the headline and opens the log at the error.
+- The `gui` extra now installs Pillow explicitly.
+- Documentation site restyled with a white, ink, and vermilion palette and a matching logo.
+
+### Fixed
+
+- GUI timers of the previous window content no longer survive a theme switch.
+- GUI is scaled down on very small high-DPI screens instead of being cut off.
+- GUI file count now uses the same matching as inference. A `**` pattern could show more files than were processed.
+- Stopping a run during the classifier check now skips the test–retest step.
+
 ## [0.2.0] - 2026-11-04
 
 ### Added

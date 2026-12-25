@@ -9,7 +9,7 @@ hide:
 <div>
 <p class="hs-kicker">半球特异性神经影像工具包</p>
 <h1>HemiSpec</h1>
-<p class="hs-credit"><img src="../assets/images/hemispec-logo.svg" alt="" width="16" height="16"><span>由 <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> 出品</span></p>
+<p class="hs-credit"><img src="../assets/images/hemispec-logo-porcelain.svg" alt="" width="16" height="16"><span>由 <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> 出品</span></p>
 </div>
 <div>
 <p class="hs-intro">HemiSpec 是一个科研软件工具包，将预处理后的灰质图转换为双侧重建衍生的半球指标：<strong>ANS</strong>（absolute neuroanatomical specificity，绝对神经解剖特异性）与 <strong>RNS</strong>（relative neuroanatomical specificity，相对神经解剖特异性）。</p>
@@ -18,8 +18,8 @@ hide:
 </div>
 <div class="hs-shot">
 <div class="hs-shot__bar">HemiSpec — ANS/RNS Generation Workbench</div>
-<img class="hs-shot__light" src="../assets/figures/hemispec-gui-light.png" alt="HemiSpec 桌面工作台：左侧为配置，右侧为运行状态、流程图与日志" width="1550" height="1000">
-<img class="hs-shot__dark" src="../assets/figures/hemispec-gui-dark.png" alt="HemiSpec 桌面工作台：左侧为配置，右侧为运行状态、流程图与日志" width="1550" height="1000">
+<img class="hs-shot__light" src="../assets/figures/hemispec-gui-light.png" alt="HemiSpec 桌面工作台：左侧为设置；右侧上方为当前步骤，下方的脑切片随扫描完成逐步染色" width="1550" height="1000">
+<img class="hs-shot__dark" src="../assets/figures/hemispec-gui-dark.png" alt="HemiSpec 桌面工作台：左侧为设置；右侧上方为当前步骤，下方的脑切片随扫描完成逐步染色" width="1550" height="1000">
 </div>
 <p class="hs-shot__note">演示截图：使用占位符路径和模拟运行，运行环境状态显示为全部就绪。</p>
 <div class="hs-boundary"><b>输入边界</b><p>HemiSpec 的 DGN <strong>不能直接接收原始 T1 加权 MRI</strong>。每个 T1 图像必须先通过文档中的 FSL 预处理流程，转换为 MNI152 1.5 mm 空间的掩膜灰质图（<code>*_GM_masked.nii.gz</code>）。</p></div>
