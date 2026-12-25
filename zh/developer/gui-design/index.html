@@ -26,8 +26,8 @@
         
       
       
-      <link rel="icon" href="../../../assets/images/hemispec-logo.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <link rel="icon" href="../../../assets/images/hemispec-logo-porcelain.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../../assets/stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -96,7 +96,7 @@
   <nav class="md-header__inner md-grid" aria-label="页眉">
     <a href="../../" title="HemiSpec" class="md-header__button md-logo" aria-label="HemiSpec" data-md-component="logo">
       
-  <img src="../../../assets/images/hemispec-logo.svg" alt="logo">
+  <img src="../../../assets/images/hemispec-logo-porcelain.svg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -259,7 +259,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="../../" title="HemiSpec" class="md-nav__button md-logo" aria-label="HemiSpec" data-md-component="logo">
       
-  <img src="../../../assets/images/hemispec-logo.svg" alt="logo">
+  <img src="../../../assets/images/hemispec-logo-porcelain.svg" alt="logo">
 
     </a>
     HemiSpec
@@ -1388,7 +1388,7 @@
   <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        封装的默认参数
+        进度显示规则
       
     </span>
   </a>
@@ -1399,7 +1399,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        共享执行路径
+        封装的默认参数
       
     </span>
   </a>
@@ -1410,7 +1410,7 @@
   <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
-        运行时行为
+        共享执行路径
       
     </span>
   </a>
@@ -1419,6 +1419,28 @@
       
         <li class="md-nav__item">
   <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        运行时行为
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        代码结构
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         维护规则
@@ -1720,7 +1742,7 @@
   <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        封装的默认参数
+        进度显示规则
       
     </span>
   </a>
@@ -1731,7 +1753,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        共享执行路径
+        封装的默认参数
       
     </span>
   </a>
@@ -1742,7 +1764,7 @@
   <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
-        运行时行为
+        共享执行路径
       
     </span>
   </a>
@@ -1751,6 +1773,28 @@
       
         <li class="md-nav__item">
   <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        运行时行为
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        代码结构
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         维护规则
@@ -1791,22 +1835,32 @@
 <li>日志、取消和打开输出目录等操作保持可见。</li>
 </ul>
 <h2 id="_2">用户可见工作流<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<p>窗口分为两个区域：左侧为配置面板，右侧为运行区。</p>
-<p><strong>配置面板</strong> — 三个带编号的分区，面板底部另有一行摘要标明主要输出：</p>
+<p>窗口在任何尺寸下都分为两个区域：左侧为设置栏，右侧为运行区。</p>
+<p><strong>设置栏</strong></p>
 <ol>
-<li><strong>01 输入灰质图</strong> — 目录或 glob，解析为预处理后的 <code>*_GM_masked.nii.gz</code> 文件，并实时显示匹配的文件数。</li>
-<li><strong>02 输出文件夹</strong> — 体素图、表格、验证结果和可选中间文件的目标目录。</li>
-<li><strong>03 可选分析</strong> — 四个开关：导出 ROI 表（开启后显示 atlas NIfTI 与标签表路径）、半球分类器验证、重测信度（TRT）和保留中间文件。</li>
+<li><strong>灰质图</strong> — 目录或 glob，解析为预处理后的 <code>*_GM_masked.nii.gz</code> 文件，并实时显示匹配的文件数。</li>
+<li><strong>结果保存到</strong> — 体素图、表格、验证结果和可选中间文件的目标目录。</li>
+<li><strong>可选内容</strong> — 四个开关：ROI 表（显示当前使用的图谱，需要时可展开图谱与标签表路径）、半球分类器验证、重测信度和保留中间文件。</li>
+<li><strong>运行环境</strong> — 浅层检查 DGN 模型（两个方向）、图谱文件、分类器包和 PyTorch；仅对部分缺失或缺失的项目显示说明。</li>
 </ol>
-<p><strong>运行区</strong> — 三个区块：</p>
+<p>底部固定显示最严重的一条环境提示，以及<strong>开始运行</strong>和<strong>停止</strong>按钮。运行期间设置会被锁定。</p>
+<p><strong>运行区</strong></p>
 <ol>
-<li><strong>运行环境</strong> — 浅层检查 DGN 模型（两个方向）、可选 atlas 文件、可选分类器包和 PyTorch；仅对部分缺失或缺失的项目显示详情。</li>
-<li><strong>运行</strong> — 运行/停止控制、当前阶段及其完成百分比与耗时，以及五个工作流阶段的流程图：左→右与右→左画成两条分支，在“合并”处汇合，其后为 ROI 和汇总。</li>
-<li><strong>日志 / 等效命令行</strong> — 两个标签页：持续输出的日志，以及与当前设置等价的 CLI 命令，并提供复制、清空和打开输出目录操作。</li>
+<li><strong>标题与进度</strong> — 正在做什么、已完成多少份、本步骤的百分比、已用时间和当前文件。不估计剩余时间。</li>
+<li><strong>步骤条</strong> — 按顺序列出全部步骤，每步都有自己的进度段：右半球（L→R）、左半球（R→L）、合并、ROI 表和汇总；开启分类器或重测信度时会增加对应步骤。</li>
+<li><strong>脑切片</strong> — 一幅绘制的冠状切片。每侧半球随扫描重建完成，从中线向外逐步染色，旁边显示数量。</li>
+<li><strong>日志与命令</strong> — 切片下方的抽屉。运行失败时会自动打开。</li>
 </ol>
-<p>窗口宽度小于 1060 px 时，两个区域合并为一个可滚动的单列。</p>
+<h2 id="_3">进度显示规则<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<ul>
+<li>脑切片只反映两次重建。它会在整个任务完成之前染满，因此整体状态由标题和步骤条表达。</li>
+<li>脑切片是示意图，不是数据。只要切片可见，说明这一点的文字就始终显示。</li>
+<li>日志报告 <code>done</code> 才算完成一份，报告 <code>start</code> 不算。</li>
+<li>如果某个步骤没有在日志中出现就已经过去，则显示为已跳过，不显示为已完成。</li>
+<li>两种主题中蓝色都代表左半球，紫色都代表右半球；红色只用于失败。每种状态同时有文字或符号。</li>
+</ul>
 <p>半球分类器验证保持为选择性启用。启用分类器时也会启用 ROI 导出，因为分类器使用 ROI 特征。</p>
-<h2 id="_3">封装的默认参数<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<h2 id="_4">封装的默认参数<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
 <p>GUI 有意隐藏：</p>
 <ul>
 <li>DGN 检查点路径和方向特定模型包名；</li>
@@ -1817,7 +1871,7 @@
 <li>TRT session 正则表达式与掩膜参数。</li>
 </ul>
 <p>这些值由 GUI 状态到配置的适配层定义；高级用户或研究特定设置仍可通过 CLI/API 控制。</p>
-<h2 id="_4">共享执行路径<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<h2 id="_5">共享执行路径<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>GUI 状态
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  -&gt; make_workflow_config(...)
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  -&gt; BilateralWorkflowConfig
@@ -1825,15 +1879,21 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  -&gt; voxel_maps/ + tables/ + 可选 validation/
 </code></pre></div>
 <p>GUI 预览的 CLI 命令由同一工作流配置生成。<code>tests/test_gui_contract.py</code> 中的契约测试保护这种一致性。</p>
-<h2 id="_5">运行时行为<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
-<p>GUI 在执行前只做浅层设置检查；刷新状态时不会加载大型检查点。后台工作线程执行流程，使界面能够持续显示日志并接收取消请求。取消为协作式，在主要工作流阶段之间检查。</p>
-<h2 id="_6">维护规则<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
+<h2 id="_6">运行时行为<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
+<p>GUI 在执行前只做浅层设置检查；刷新状态时不会加载大型检查点。后台工作线程执行流程，使界面能够持续显示日志并接收取消请求。取消为协作式，在处理每个文件之前和各阶段之间检查。已写入的文件保留在输出目录中，重新运行会从第一份扫描开始。</p>
+<h2 id="_7">代码结构<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>src/hemispec/gui.py</code> — 主题、翻译、设置、运行状态和工作线程；</li>
+<li><code>src/hemispec/gui_stage.py</code> — 运行区的两个画布：<code>SectionView</code> 与 <code>StepRail</code>；</li>
+<li><code>src/hemispec/resources/gui/section_cells.npz</code> — 脑切片的点数据，源自 ICBM 2009a Nonlinear Symmetric 模板。必须与 <code>section_cells.LICENSE.txt</code> 放在一起。缺少该文件或 Pillow 时，GUI 只显示数量和步骤条。</li>
+</ul>
+<h2 id="_8">维护规则<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h2>
 <ul>
 <li>可见字段必须与 <code>WORKFLOW_VISIBLE_FIELDS</code> 同步；</li>
 <li>隐藏默认值必须与 CLI 默认值和契约测试同步；</li>
 <li>不要增加 GUI 专用计算路径；</li>
 <li>新增高级参数默认作为 CLI/API 选项，除非常规用户必须作出该决策；</li>
-<li>可见分区、区块或标签变化时，同步更新 GUI 用户指南和截图。</li>
+<li>可见分区、步骤或标签变化时，同步更新 GUI 用户指南和截图。</li>
 </ul>
 <p>ANS/RNS 与跨半球 DGN 框架源自 Wang 等人（2024），详见<a href="../../citation/">引用</a>。</p>
 

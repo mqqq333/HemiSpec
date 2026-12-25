@@ -26,8 +26,8 @@
         
       
       
-      <link rel="icon" href="../../assets/images/hemispec-logo.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <link rel="icon" href="../../assets/images/hemispec-logo-porcelain.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -96,7 +96,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../.." title="HemiSpec" class="md-header__button md-logo" aria-label="HemiSpec" data-md-component="logo">
       
-  <img src="../../assets/images/hemispec-logo.svg" alt="logo">
+  <img src="../../assets/images/hemispec-logo-porcelain.svg" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -259,7 +259,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="../.." title="HemiSpec" class="md-nav__button md-logo" aria-label="HemiSpec" data-md-component="logo">
       
-  <img src="../../assets/images/hemispec-logo.svg" alt="logo">
+  <img src="../../assets/images/hemispec-logo-porcelain.svg" alt="logo">
 
     </a>
     HemiSpec
@@ -1385,6 +1385,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#progress-display-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Progress display rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#encapsulated-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1411,6 +1422,17 @@
     <span class="md-ellipsis">
       
         Runtime behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#code-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code layout
       
     </span>
   </a>
@@ -1717,6 +1739,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#progress-display-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Progress display rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#encapsulated-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1743,6 +1776,17 @@
     <span class="md-ellipsis">
       
         Runtime behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#code-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code layout
       
     </span>
   </a>
@@ -1791,20 +1835,30 @@
 <li>keep logs, cancellation, and output-folder access visible.</li>
 </ul>
 <h2 id="user-visible-workflow">User-visible workflow<a class="headerlink" href="#user-visible-workflow" title="Permanent link">&para;</a></h2>
-<p>The window has two areas: a configuration panel on the left and a run area on the right.</p>
-<p><strong>Configuration panel</strong> — three numbered sections, plus a summary line at the bottom that names the primary output:</p>
+<p>The window has two areas at every size: a settings column on the left and a run area on the right.</p>
+<p><strong>Settings column</strong></p>
 <ol>
-<li><strong>01 Input GM maps</strong> — a directory or glob resolving to preprocessed <code>*_GM_masked.nii.gz</code> files, with a live count of matching files.</li>
-<li><strong>02 Output folder</strong> — the destination for voxel maps, tables, validation results, and optional intermediates.</li>
-<li><strong>03 Optional analysis</strong> — four switches: ROI table export (which reveals the atlas NIfTI and label-table paths), hemisphere-classifier validation, test–retest reliability (TRT), and intermediate-file retention.</li>
+<li><strong>Gray-matter maps</strong> — a directory or glob resolving to preprocessed <code>*_GM_masked.nii.gz</code> files, with a live count of matching files.</li>
+<li><strong>Save results to</strong> — the destination for voxel maps, tables, validation results, and optional intermediates.</li>
+<li><strong>Options</strong> — four switches: ROI table (which names the atlas in use and opens the atlas and label-table paths on request), hemisphere classifier check, test–retest reliability, and intermediate-file retention.</li>
+<li><strong>Environment</strong> — shallow checks for the DGN models (both directions), atlas files, the classifier bundle, and PyTorch. Guidance appears only for items that are partial or missing.</li>
 </ol>
-<p><strong>Run area</strong> — three blocks:</p>
+<p>A footer that never scrolls away holds the most serious environment message and the <strong>Run</strong> and <strong>Stop</strong> buttons. The settings are locked while a run is in progress.</p>
+<p><strong>Run area</strong></p>
 <ol>
-<li><strong>Environment</strong> — shallow checks for the DGN models (both directions), optional atlas files, the optional classifier bundle, and PyTorch. Details appear only for items that are partial or missing.</li>
-<li><strong>Run</strong> — run/stop controls, the current stage with percent complete and elapsed time, and a flow diagram of the five workflow stages: L→R and R→L drawn as two branches that join at Merge, followed by ROI and Summary.</li>
-<li><strong>Log / Equivalent CLI</strong> — two tabs: the streamed log, and the CLI command equivalent to the current settings, with copy, clear, and open-output actions.</li>
+<li><strong>Headline and progress</strong> — what is happening, how many files are done, the percentage of the current step, the elapsed time, and the current file. There is no estimate of the remaining time.</li>
+<li><strong>Step rail</strong> — every workflow step in order, each with its own progress segment: right hemisphere (L→R), left hemisphere (R→L), merge, ROI table, and summary, plus the classifier and test–retest steps when they are switched on.</li>
+<li><strong>Brain section</strong> — a drawn coronal section. Each hemisphere is colored from the midline outward as its scans are reconstructed, with a count beside it.</li>
+<li><strong>Log and command</strong> — a drawer below the section. It opens by itself when a run fails.</li>
 </ol>
-<p>Below a window width of 1060 px the two areas stack into a single scrolling column.</p>
+<h2 id="progress-display-rules">Progress display rules<a class="headerlink" href="#progress-display-rules" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The section shows only the two reconstruction passes. It is full before the run is finished, so the headline and the rail carry the state of the whole run.</li>
+<li>The section is an illustration, not data. The caption that says so is always visible while the section is.</li>
+<li>A file counts as finished when the log reports <code>done</code>, not when it reports <code>start</code>.</li>
+<li>A step that the run passed without reporting it is shown as skipped, never as done.</li>
+<li>Blue is the left hemisphere and purple the right in both themes. Red is reserved for failures. Every state also has a word or a symbol.</li>
+</ul>
 <p>Hemisphere-classifier validation remains opt-in. Enabling it also enables ROI export because the classifier consumes ROI features.</p>
 <h2 id="encapsulated-defaults">Encapsulated defaults<a class="headerlink" href="#encapsulated-defaults" title="Permanent link">&para;</a></h2>
 <p>The GUI intentionally hides:</p>
@@ -1826,14 +1880,20 @@
 </code></pre></div>
 <p>The generated CLI preview is derived from the same workflow configuration. Contract tests under <code>tests/test_gui_contract.py</code> protect this alignment.</p>
 <h2 id="runtime-behavior">Runtime behavior<a class="headerlink" href="#runtime-behavior" title="Permanent link">&para;</a></h2>
-<p>The GUI performs only shallow setup checks before execution; it does not load large checkpoints during status refresh. A background worker runs the workflow so the interface can stream logs and accept cancellation. Cancellation is cooperative and checked between major workflow stages.</p>
+<p>The GUI performs only shallow setup checks before execution; it does not load large checkpoints during status refresh. A background worker runs the workflow so the interface can stream logs and accept cancellation. Cancellation is cooperative: it is checked before each file and between workflow stages. Files already written stay in the output folder, and a new run starts from the first scan.</p>
+<h2 id="code-layout">Code layout<a class="headerlink" href="#code-layout" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>src/hemispec/gui.py</code> — themes, translations, settings, run state, and the worker thread.</li>
+<li><code>src/hemispec/gui_stage.py</code> — the two canvases of the run area, <code>SectionView</code> and <code>StepRail</code>.</li>
+<li><code>src/hemispec/resources/gui/section_cells.npz</code> — the points of the section, derived from the ICBM 2009a Nonlinear Symmetric template. Keep <code>section_cells.LICENSE.txt</code> next to it. Without this file or without Pillow, the GUI shows the counts and the rail only.</li>
+</ul>
 <h2 id="maintenance-rules">Maintenance rules<a class="headerlink" href="#maintenance-rules" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Keep visible fields synchronized with <code>WORKFLOW_VISIBLE_FIELDS</code>.</li>
 <li>Keep hidden defaults synchronized with CLI defaults and contract tests.</li>
 <li>Do not add a GUI-only computation path.</li>
 <li>Treat new advanced parameters as CLI/API options unless routine users must decide them.</li>
-<li>Update the GUI user guide and screenshots whenever visible sections, blocks, or labels change.</li>
+<li>Update the GUI user guide and screenshots whenever visible sections, steps, or labels change.</li>
 </ul>
 <p>ANS/RNS and the cross-hemispheric DGN framework originate from Wang et al. (2024); see <a href="../../citation/">Citation</a>.</p>
 
