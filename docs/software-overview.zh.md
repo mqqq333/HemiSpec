@@ -2,9 +2,10 @@
 
 HemiSpec 被组织为软件包优先的生态系统，而非一组独立脚本。当前文档面向从 `main` 安装源码；旧版本保留在 [GitHub Releases 页面](https://github.com/mqqq333/HemiSpec/releases)，PyPI 项目尚未公开。Python 包是主要产物；CLI 和 GUI 入口点均基于同一公开 API 构建。
 
-<figure markdown="span">
-  ![HemiSpec 工作流概览](assets/figures/hemispec-workflow-overview-ai.png){ width="100%" }
-  <figcaption>HemiSpec 遵循从输入 GM 到重建、差异分析和半球特异性指标的公开工作流序列，然后将这些输出扩展为 ROI 表、验证和发布产物。</figcaption>
+<figure markdown="span" class="hs-wide">
+  ![HemiSpec 工作流：用一侧半球重建另一侧，与实际图像比较，得到 ANS 与 RNS 图](assets/figures/hemispec-workflow-light-zh.svg){ .hs-on-light width="100%" }
+  ![HemiSpec 工作流：用一侧半球重建另一侧，与实际图像比较，得到 ANS 与 RNS 图](assets/figures/hemispec-workflow-dark-zh.svg){ .hs-on-dark width="100%" loading=lazy }
+  <figcaption>HemiSpec 遵循从输入 GM 到重建、差异分析和半球特异性指标的公开工作流序列，然后将这些输出扩展为 ROI 表、验证和发布产物。示意图：点阵不代表测量值。</figcaption>
 </figure>
 
 ## 用户界面层
@@ -17,8 +18,9 @@ HemiSpec 被组织为软件包优先的生态系统，而非一组独立脚本�
 | 编译应用 | HemiSpec Desktop / HemiSpec Model App | 构建目标 | 从源码检出构建的可选文件夹发行版。 |
 
 <figure markdown="span">
-  ![HemiSpec GUI](assets/figures/hemispec-gui-light.png){ width="100%" }
-  <figcaption>当前 GUI 界面，演示状态：使用公开安全的占位符路径和模拟运行，运行环境状态显示为全部就绪。颜色只表示完成进度，不是测量结果。GUI 是 `hemispec workflow` 之上的薄层启动器。</figcaption>
+  ![HemiSpec GUI](assets/figures/hemispec-gui-light-zh.png){ .hs-on-light width="100%" }
+  ![HemiSpec GUI](assets/figures/hemispec-gui-dark-zh.png){ .hs-on-dark width="100%" loading=lazy }
+  <figcaption>当前 GUI 界面，演示状态：使用公开安全的占位符路径和模拟运行，运行环境状态显示为全部就绪。颜色只表示完成进度，不是测量结果。GUI 是 <code>hemispec workflow</code> 之上的薄层启动器。</figcaption>
 </figure>
 
 ## 当前 GUI 范围

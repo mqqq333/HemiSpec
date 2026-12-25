@@ -2,9 +2,10 @@
 
 HemiSpec is organized as a package-first software ecosystem rather than a collection of standalone scripts. Current documentation targets a source installation from `main`; archived versions remain on the [GitHub Releases page](https://github.com/mqqq333/HemiSpec/releases), and the PyPI project is not public. The Python package is the primary artifact; the CLI and GUI entry points are built from the same public API.
 
-<figure markdown="span">
-  ![HemiSpec workflow overview](assets/figures/hemispec-workflow-overview-ai.png){ width="100%" }
-  <figcaption>HemiSpec follows the public workflow sequence from Input GM to Reconstruction, Difference analysis, and Hemisphere-specific metrics, then extends those outputs into ROI tables, validation, and release artifacts.</figcaption>
+<figure markdown="span" class="hs-wide">
+  ![HemiSpec workflow: each hemisphere is reconstructed from the other, compared with the actual one, and turned into ANS and RNS maps](assets/figures/hemispec-workflow-light.svg){ .hs-on-light width="100%" }
+  ![HemiSpec workflow: each hemisphere is reconstructed from the other, compared with the actual one, and turned into ANS and RNS maps](assets/figures/hemispec-workflow-dark.svg){ .hs-on-dark width="100%" loading=lazy }
+  <figcaption>HemiSpec follows the public workflow sequence from Input GM to Reconstruction, Difference analysis, and Hemisphere-specific metrics, then extends those outputs into ROI tables, validation, and release artifacts. Schematic: the dot patterns are not measured values.</figcaption>
 </figure>
 
 ## User-facing layers
@@ -17,8 +18,9 @@ HemiSpec is organized as a package-first software ecosystem rather than a collec
 | Compiled app | HemiSpec Desktop / HemiSpec Model App | Build target | Optional folder distributions built from a source checkout. |
 
 <figure markdown="span">
-  ![HemiSpec GUI](assets/figures/hemispec-gui-light.png){ width="100%" }
-  <figcaption>Current GUI, staged with public-safe placeholder paths, a simulated run, and the environment shown as ready. The colors show finished scans, not a measurement. The GUI is a thin launcher over `hemispec workflow`.</figcaption>
+  ![HemiSpec GUI](assets/figures/hemispec-gui-light.png){ .hs-on-light width="100%" }
+  ![HemiSpec GUI](assets/figures/hemispec-gui-dark.png){ .hs-on-dark width="100%" loading=lazy }
+  <figcaption>Current GUI, staged with public-safe placeholder paths, a simulated run, and the environment shown as ready. The colors show finished scans, not a measurement. The GUI is a thin launcher over <code>hemispec workflow</code>.</figcaption>
 </figure>
 
 ## Current GUI scope

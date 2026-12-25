@@ -18,8 +18,8 @@ hide:
 </div>
 <div class="hs-shot">
 <div class="hs-shot__bar">HemiSpec — ANS/RNS Generation Workbench</div>
-<img class="hs-shot__light" src="../assets/figures/hemispec-gui-light.png" alt="HemiSpec 桌面工作台：左侧为设置；右侧上方为当前步骤，下方的脑切片随扫描完成逐步染色" width="1550" height="1000">
-<img class="hs-shot__dark" src="../assets/figures/hemispec-gui-dark.png" alt="HemiSpec 桌面工作台：左侧为设置；右侧上方为当前步骤，下方的脑切片随扫描完成逐步染色" width="1550" height="1000">
+<img class="hs-on-light" src="../assets/figures/hemispec-gui-light-zh.png" alt="HemiSpec 桌面工作台：左侧为设置；右侧上方为当前步骤，下方的脑切片随扫描完成逐步染色" width="1550" height="1000">
+<img class="hs-on-dark" loading="lazy" src="../assets/figures/hemispec-gui-dark-zh.png" alt="HemiSpec 桌面工作台：左侧为设置；右侧上方为当前步骤，下方的脑切片随扫描完成逐步染色" width="1550" height="1000">
 </div>
 <p class="hs-shot__note">演示截图：使用占位符路径和模拟运行，运行环境状态显示为全部就绪。</p>
 <div class="hs-boundary"><b>输入边界</b><p>HemiSpec 的 DGN <strong>不能直接接收原始 T1 加权 MRI</strong>。每个 T1 图像必须先通过文档中的 FSL 预处理流程，转换为 MNI152 1.5 mm 空间的掩膜灰质图（<code>*_GM_masked.nii.gz</code>）。</p></div>
@@ -45,8 +45,9 @@ hide:
 </figure>
 <div class="hs-method__side">
 <figure class="hs-fig">
-<a href="../assets/figures/hemispec-study-design.png"><img src="../assets/figures/hemispec-study-design.png" alt="跨半球重建与 ANS/RNS 定义" width="1534" height="424" loading="lazy"></a>
-<figcaption>图：Ma, Q. 等，“Reconstruction-derived hemispheric specificity captures distributed structural information related to handedness”（稿件准备中）。基于 Wang 等人（2024）重建框架与 ANS/RNS 定义的原理示意。HemiSpec 从 FSL 预处理后的 GM 图开始；ANS/RNS 为非负的 GM 衍生指标，不是以毫米计量的距离。</figcaption>
+<a class="hs-on-light" href="../assets/figures/hemispec-study-design-zh.png"><img src="../assets/figures/hemispec-study-design-zh.png" alt="跨半球重建与 ANS/RNS 定义" width="1534" height="424" loading="lazy"></a>
+<a class="hs-on-dark" href="../assets/figures/hemispec-study-design-dark-zh.png"><img src="../assets/figures/hemispec-study-design-dark-zh.png" alt="跨半球重建与 ANS/RNS 定义" width="1534" height="424" loading="lazy"></a>
+<figcaption>图：Ma, Q. 等，“Reconstruction-derived hemispheric specificity captures distributed structural information related to handedness”（稿件准备中）。基于 Wang 等人（2024）重建框架与 ANS/RNS 定义的原理示意。HemiSpec 从 FSL 预处理后的 GM 图开始；ANS/RNS 为非负的 GM 衍生指标，不是以毫米计量的距离。图中标签译自英文原图。</figcaption>
 </figure>
 <div class="hs-tablewrap">
 <table class="hs-table">

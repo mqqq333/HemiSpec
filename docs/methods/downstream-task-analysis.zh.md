@@ -2,8 +2,9 @@
 
 HemiSpec 将重建衍生的 ANS/RNS 图作为中间表征，用于半球结构和行为表型相关的下游分析。本方法页以更宽泛的下游任务层为叙述对象，而不是只绑定到单一表型。
 
-<figure markdown="span">
-  ![HemiSpec 下游任务工作流概览](../assets/figures/hemispec-study-design.png){ width="100%" }
+<figure markdown="span" class="hs-wide">
+  ![HemiSpec 下游任务工作流概览](../assets/figures/hemispec-study-design-zh.png){ .hs-on-light width="100%" }
+  ![HemiSpec 下游任务工作流概览](../assets/figures/hemispec-study-design-dark-zh.png){ .hs-on-dark width="100%" loading=lazy }
   <figcaption>从重建衍生半球特异性图到下游任务分析的 HemiSpec 高层工作流。结果特定图表和表格在稿件发布前保持受控。</figcaption>
 </figure>
 

@@ -2,8 +2,9 @@
 
 HemiSpec treats reconstruction-derived ANS/RNS maps as intermediate representations that can be used in downstream analyses of hemispheric structure and behavioral phenotypes. The method page is framed around this broader downstream-task layer rather than a single phenotype.
 
-<figure markdown="span">
-  ![HemiSpec downstream task workflow overview](../assets/figures/hemispec-study-design.png){ width="100%" }
+<figure markdown="span" class="hs-wide">
+  ![HemiSpec downstream task workflow overview](../assets/figures/hemispec-study-design.png){ .hs-on-light width="100%" }
+  ![HemiSpec downstream task workflow overview](../assets/figures/hemispec-study-design-dark.png){ .hs-on-dark width="100%" loading=lazy }
   <figcaption>High-level HemiSpec workflow from reconstruction-derived hemispheric specificity maps to downstream task analyses. Result-specific figures and tables remain gated until manuscript release.</figcaption>
 </figure>
 

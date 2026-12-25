@@ -16,6 +16,7 @@ All notable changes to HemiSpec will be recorded here.
 - A failed GUI run names the step and scan in the headline and opens the log at the error.
 - The `gui` extra now installs Pillow explicitly.
 - Documentation site restyled with a white, ink, and vermilion palette and a matching logo.
+- Documentation figures follow the page language and the light/dark setting. The workflow figure is redrawn as SVG.
 
 ### Fixed
 
@@ -23,6 +24,7 @@ All notable changes to HemiSpec will be recorded here.
 - GUI is scaled down on very small high-DPI screens instead of being cut off.
 - GUI file count now uses the same matching as inference. A `**` pattern could show more files than were processed.
 - Stopping a run during the classifier check now skips the test–retest step.
+- Workflow figure no longer labels the L→R reconstruction as the left hemisphere. L→R reconstructs the right one.
 
 ## [0.2.0] - 2026-11-04
 

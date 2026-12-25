@@ -995,16 +995,23 @@
   width: 100%;
 }
 
-.hs-home .hs-shot .hs-shot__dark {
+/* Figures with one file per color scheme, on any page. */
+[data-md-color-scheme="default"] .md-content .md-typeset .hs-on-dark,
+[data-md-color-scheme="slate"] .md-content .md-typeset .hs-on-light {
   display: none;
 }
 
-[data-md-color-scheme="slate"] .hs-home .hs-shot .hs-shot__light {
-  display: none;
-}
+/* Diagrams with small labels scroll sideways on phones instead of shrinking. */
+@media screen and (max-width: 44.98em) {
+  .md-typeset figure.hs-wide {
+    overflow-x: auto;
+    width: 100%;
+  }
 
-[data-md-color-scheme="slate"] .hs-home .hs-shot .hs-shot__dark {
-  display: block;
+  .md-typeset figure.hs-wide img {
+    max-width: none;
+    width: 720px;
+  }
 }
 
 .hs-home .hs-shot__note {
@@ -1182,6 +1189,10 @@
   border-radius: 2px;
   display: block;
   flex: none;
+}
+
+.hs-home .hs-fig > a.hs-on-dark {
+  background: transparent;
 }
 
 .hs-method > .hs-fig > a {
