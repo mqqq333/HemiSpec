@@ -1716,10 +1716,11 @@
 
 <h1 id="software-overview">Software overview<a class="headerlink" href="#software-overview" title="Permanent link">&para;</a></h1>
 <p>HemiSpec is organized as a package-first software ecosystem rather than a collection of standalone scripts. Current documentation targets a source installation from <code>main</code>; archived versions remain on the <a href="https://github.com/mqqq333/HemiSpec/releases">GitHub Releases page</a>, and the PyPI project is not public. The Python package is the primary artifact; the CLI and GUI entry points are built from the same public API.</p>
-<figure>
-  <img alt="HemiSpec workflow overview" src="../assets/figures/hemispec-workflow-overview-ai.png" width="100%" />
+<figure class="hs-wide">
+  <img alt="HemiSpec workflow: each hemisphere is reconstructed from the other, compared with the actual one, and turned into ANS and RNS maps" class="hs-on-light" src="../assets/figures/hemispec-workflow-light.svg" width="100%" />
+  <img alt="HemiSpec workflow: each hemisphere is reconstructed from the other, compared with the actual one, and turned into ANS and RNS maps" class="hs-on-dark" loading="lazy" src="../assets/figures/hemispec-workflow-dark.svg" width="100%" />
 <br />
-<figcaption>HemiSpec follows the public workflow sequence from Input GM to Reconstruction, Difference analysis, and Hemisphere-specific metrics, then extends those outputs into ROI tables, validation, and release artifacts.</figcaption>
+<figcaption>HemiSpec follows the public workflow sequence from Input GM to Reconstruction, Difference analysis, and Hemisphere-specific metrics, then extends those outputs into ROI tables, validation, and release artifacts. Schematic: the dot patterns are not measured values.</figcaption>
 </figure>
 <h2 id="user-facing-layers">User-facing layers<a class="headerlink" href="#user-facing-layers" title="Permanent link">&para;</a></h2>
 <table>
@@ -1759,9 +1760,10 @@
 </tbody>
 </table>
 <figure>
-  <img alt="HemiSpec GUI" src="../assets/figures/hemispec-gui-light.png" width="100%" />
+  <img alt="HemiSpec GUI" class="hs-on-light" src="../assets/figures/hemispec-gui-light.png" width="100%" />
+  <img alt="HemiSpec GUI" class="hs-on-dark" loading="lazy" src="../assets/figures/hemispec-gui-dark.png" width="100%" />
 <br />
-<figcaption>Current GUI, staged with public-safe placeholder paths, a simulated run, and the environment shown as ready. The colors show finished scans, not a measurement. The GUI is a thin launcher over `hemispec workflow`.</figcaption>
+<figcaption>Current GUI, staged with public-safe placeholder paths, a simulated run, and the environment shown as ready. The colors show finished scans, not a measurement. The GUI is a thin launcher over <code>hemispec workflow</code>.</figcaption>
 </figure>
 <h2 id="current-gui-scope">Current GUI scope<a class="headerlink" href="#current-gui-scope" title="Permanent link">&para;</a></h2>
 <p>The default GUI is intentionally narrow. It exposes the decisions normal users need to obtain ANS/RNS maps:</p>
