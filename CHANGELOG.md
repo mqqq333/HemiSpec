@@ -16,6 +16,7 @@ All notable changes to HemiSpec will be recorded here.
 - A failed GUI run names the step and scan in the headline and opens the log at the error.
 - The `gui` extra now installs Pillow explicitly.
 - Documentation site restyled with a white, ink, and vermilion palette and a matching logo.
+- Documentation pages use more of wide screens, and text grows with the page. From 1500px, the home page shows the GUI screenshot beside the introduction.
 - Documentation figures follow the page language and the light/dark setting. The workflow figure is redrawn as SVG.
 
 ### Fixed
