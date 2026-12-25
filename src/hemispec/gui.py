@@ -337,7 +337,7 @@ TRANSLATIONS: dict[str, tuple[str, str]] = {
     "switch_keep": ("Keep intermediate files", "保留中间文件"),
     "note_keep": (
         "Reconstructions and one-direction maps. Deleted at the end if off.",
-        "重建结果和单方向指标图。关闭时，运行成功后会删除。",
+        "重建结果和单方向指标图。\n关闭时，运行成功后会删除。",
     ),
     "atlas_ready": ("Atlas: {name}", "图谱：{name}"),
     "atlas_no_labels": (
