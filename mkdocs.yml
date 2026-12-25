@@ -47,6 +47,8 @@ extra:
 
 extra_css:
   - assets/stylesheets/extra.css
+extra_javascript:
+  - assets/javascripts/demo-video.js
 plugins:
   - search
   - i18n:

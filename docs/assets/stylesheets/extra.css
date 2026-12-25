@@ -1261,6 +1261,16 @@ body:has(.hs-home) {
   width: 100%;
 }
 
+/* The demo video never grows taller than the window. */
+.hs-home .hs-video video {
+  background: var(--hs-paper-50);
+  border-radius: 2px;
+  display: block;
+  height: auto;
+  max-height: 80vh;
+  width: 100%;
+}
+
 .hs-home .hs-fig figcaption {
   color: var(--hs-ink-500);
   font-size: 0.65rem;

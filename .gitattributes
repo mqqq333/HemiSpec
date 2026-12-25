@@ -19,6 +19,8 @@
 *.jpg binary
 *.jpeg binary
 *.gif binary
+*.mp4 binary
+*.vtt text eol=lf
 *.zip binary
 *.pdf binary
 *.nii binary

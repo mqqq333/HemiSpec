@@ -23,6 +23,12 @@ hide:
 </div>
 <p class="hs-shot__note">演示截图：使用占位符路径和模拟运行，运行环境状态显示为全部就绪。</p>
 <div class="hs-boundary"><b>输入边界</b><p>HemiSpec 的 DGN <strong>不能直接接收原始 T1 加权 MRI</strong>。每个 T1 图像必须先通过文档中的 FSL 预处理流程，转换为 MNI152 1.5 mm 空间的掩膜灰质图（<code>*_GM_masked.nii.gz</code>）。</p></div>
+<h2 class="hs-h2">一次运行，从头到尾</h2>
+<figure class="hs-fig hs-video">
+<video class="hs-on-light" controls playsinline preload="none" width="1920" height="1080" poster="../assets/video/hemispec-demo-zh-light.jpg" aria-label="HemiSpec 演示视频：选择灰质图、开始运行、双向重建、得到结果"><source src="../assets/video/hemispec-demo-zh-light.mp4" type="video/mp4"><track kind="captions" src="../assets/video/hemispec-demo-zh.vtt" srclang="zh" label="中文"></video>
+<video class="hs-on-dark" controls playsinline preload="none" width="1920" height="1080" poster="../assets/video/hemispec-demo-zh-dark.jpg" aria-label="HemiSpec 演示视频：选择灰质图、开始运行、双向重建、得到结果"><source src="../assets/video/hemispec-demo-zh-dark.mp4" type="video/mp4"><track kind="captions" src="../assets/video/hemispec-demo-zh.vtt" srclang="zh" label="中文"></video>
+<figcaption>43 秒，真实软件界面，有旁白和字幕。运行过程是模拟的，时间已压缩，未使用真实数据；旁白为合成语音。</figcaption>
+</figure>
 <h2 class="hs-h2">端到端工作流</h2>
 <div class="hs-flow">
 <div class="hs-flow__step"><span class="hs-flow__num">01</span><h3>准备输入</h3><p>T1w NIfTI → FSL BET、FAST、MNI 仿射配准、灰质阈值与掩膜 → 掩膜灰质图。</p></div>
