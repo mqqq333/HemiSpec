@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00.400 --> 00:03.467
+HemiSpec uses one hemisphere to reconstruct the other.
+
+00:04.267 --> 00:10.545
+Choose your preprocessed gray matter maps. The file count shows right away. Then choose an output folder.
+
+00:11.345 --> 00:15.381
+Turn on the ROI table if you need regional summaries. Then click Run.
+
+00:16.181 --> 00:23.642
+First, the left hemisphere is used to reconstruct the right. The result is compared with the actual right hemisphere, voxel by voxel.
+
+00:24.442 --> 00:28.401
+Then the other way round: the right hemisphere is used to reconstruct the left.
+
+00:29.201 --> 00:33.851
+You get ANS and RNS maps for both hemispheres, plus the ROI table.
+
+00:34.651 --> 00:38.128
+The interface comes in light and dark, in English and Chinese.
+
+00:38.928 --> 00:43.104
+HemiSpec is open source. Visit the project website to get started.

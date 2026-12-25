@@ -1615,6 +1615,12 @@
 </div>
 <p class="hs-shot__note">Screenshot staged for demonstration: placeholder paths, a simulated run, and the environment strip shown as ready.</p>
 <div class="hs-boundary"><b>Input boundary</b><p>HemiSpec does <strong>not</strong> accept raw T1-weighted MRI directly as DGN input. First convert each T1 image into an MNI152 1.5 mm masked gray-matter map (<code>*_GM_masked.nii.gz</code>) using the documented FSL preprocessing workflow.</p></div>
+<h2 class="hs-h2">One run, start to finish</h2>
+<figure class="hs-fig hs-video">
+<video class="hs-on-light" controls playsinline preload="none" width="1920" height="1080" poster="assets/video/hemispec-demo-en-light.jpg" aria-label="HemiSpec demo video: choose the maps, start the run, reconstruct both directions, get the results"><source src="assets/video/hemispec-demo-en-light.mp4" type="video/mp4"><track kind="captions" src="assets/video/hemispec-demo-en.vtt" srclang="en" label="English"></video>
+<video class="hs-on-dark" controls playsinline preload="none" width="1920" height="1080" poster="assets/video/hemispec-demo-en-dark.jpg" aria-label="HemiSpec demo video: choose the maps, start the run, reconstruct both directions, get the results"><source src="assets/video/hemispec-demo-en-dark.mp4" type="video/mp4"><track kind="captions" src="assets/video/hemispec-demo-en.vtt" srclang="en" label="English"></video>
+<figcaption>45 seconds of the real interface, with narration and captions. The run is simulated, time is compressed, and no real data were used. The voice is synthetic.</figcaption>
+</figure>
 <h2 class="hs-h2">End-to-end workflow</h2>
 <div class="hs-flow">
 <div class="hs-flow__step"><span class="hs-flow__num">01</span><h3>Prepare the input</h3><p>T1w NIfTI → FSL BET, FAST, affine MNI registration, GM threshold and mask → masked GM map.</p></div>
@@ -1745,6 +1751,8 @@
     
     
       <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="assets/javascripts/demo-video.js"></script>
       
     
   </body>
