@@ -6,6 +6,7 @@ recursive-include src/hemispec/resources *.sh
 include src/hemispec/resources/gui/hemispec.png
 include src/hemispec/resources/gui/hemispec.ico
 include src/hemispec/resources/gui/hemispec_mark_*.png
+include src/hemispec/resources/gui/section_cells.*
 include docs/assets/images/hemispec-logo.svg
 include docs/assets/images/hemispec-logo-wordmark.svg
 

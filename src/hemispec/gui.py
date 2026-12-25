@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import glob
 import importlib.resources
 import importlib.util
 import io
@@ -17,7 +16,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 import traceback
 from concurrent.futures import CancelledError
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from tkinter import filedialog, messagebox
 from typing import Callable
@@ -30,7 +29,9 @@ from .api import (
     resolve_glasser_atlas_path,
     resolve_glasser_label_table,
 )
+from .gui_stage import MIN_SECTION_HEIGHT, RailStep, SectionView, SideStatus, StepRail
 from .hemisphere_classifier import discover_classifier_models
+from .io import list_from_glob
 from .workflow import BilateralWorkflowConfig, BilateralWorkflowResult, run_bilateral_workflow
 
 try:  # optional dependency: installed with hemispec-toolkit[gui]
@@ -48,6 +49,9 @@ MIN_WINDOW_SIZE = (900, 560)
 # is min(cap, logical work area - 32). Both are computed in logical units.
 WINDOW_TARGET_FRACTIONS = (0.94, 0.92)
 MIN_WINDOW_INSET_PX = 32
+# Smallest logical work area the two-column layout fits; below it the whole UI
+# is scaled down instead of overlapping.
+MIN_WORK_AREA = (932, 440)
 APP_DESCRIPTION = (
     "Generate voxel-wise reconstruction-derived hemispheric specificity maps from "
     "preprocessed GM inputs using the packaged HemiSpec workflow."
@@ -115,298 +119,142 @@ ENCAPSULATED_DEFAULTS = {
     "verbose_every": 50,
 }
 
-# Design tokens: design spec section 1 (light scheme only).
+# Design tokens: design spec section 1.7. Blue is the left hemisphere, purple the
+# right; danger red is a separate role, so a side color never means "failed".
 @dataclass(frozen=True)
 class Theme:
+    """One GUI color theme. Every field after ``appearance`` is a hex color."""
+
     id: str
     name_en: str
     name_zh: str
     appearance: str
-    paper_0: str
-    paper_50: str
-    paper_100: str
-    paper_200: str
-    line_200: str
-    line_300: str
-    line_400: str
-    control_off: str
-    ink_500: str
-    ink_600: str
-    ink_700: str
-    ink_900: str
-    teal_50: str
-    teal_100: str
-    teal_200: str
-    teal_500: str
-    teal_600: str
-    teal_700: str
-    verm_50: str
-    verm_100: str
-    verm_200: str
-    verm_500: str
-    verm_600: str
-    verm_700: str
+    stage: str
+    panel: str
+    field: str
+    hover: str
+    line: str
+    control: str
+    track: str
+    ink: str
+    ink_hover: str
+    ink_soft: str
+    on_ink: str
+    focus: str
+    left_dye: str
+    left_dye_deep: str
+    left_text: str
+    right_dye: str
+    right_dye_deep: str
+    right_text: str
+    cell: str
+    cell_deep: str
     success_fg: str
-    success_accent: str
-    success_bg: str
     warning_fg: str
-    warning_accent: str
-    warning_bg: str
+    danger_fg: str
     log_bg: str
-    danger_text: str
-    highlight: str
 
 
-THEME_COOL_TEAL = Theme(
-    id="cool_teal",
-    name_en="Cool Teal",
-    name_zh="冷白·青",
+THEME_LIGHT = Theme(
+    id="light",
+    name_en="Light",
+    name_zh="浅色",
     appearance="light",
-    paper_0="#FFFFFF",
-    paper_50="#F6F8F8",
-    paper_100="#EEF2F2",
-    paper_200="#E4EAEA",
-    line_200="#DDE4E4",
-    line_300="#C9D3D3",
-    line_400="#849091",
-    control_off="#8A9697",
-    ink_500="#5F6B6D",
-    ink_600="#465153",
-    ink_700="#323B3D",
-    ink_900="#1C2526",
-    teal_50="#EAF4F2",
-    teal_100="#D3EAE6",
-    teal_200="#A9D4CE",
-    teal_500="#0F7A78",
-    teal_600="#0D6F6D",
-    teal_700="#0A5957",
-    verm_50="#FBEEEB",
-    verm_100="#F6DAD4",
-    verm_200="#EDB5AB",
-    verm_500="#B8352A",
-    verm_600="#A02D23",
-    verm_700="#84251D",
-    success_fg="#276B43",
-    success_accent="#2F7D4F",
-    success_bg="#E9F3EC",
-    warning_fg="#8A5508",
-    warning_accent="#C98A1E",
-    warning_bg="#FBF1DE",
-    log_bg="#FAFBFB",
-    danger_text="#A02D23",
-    highlight="#0F7A78",
+    stage="#F8F7FB",
+    panel="#E8E5F0",
+    field="#FFFFFF",
+    hover="#D9D4E6",
+    line="#CFC9DE",
+    control="#79718F",
+    track="#DAD5E6",
+    ink="#231A3D",
+    ink_hover="#43376B",
+    ink_soft="#4B4762",
+    on_ink="#FFFFFF",
+    focus="#3B78CF",
+    left_dye="#3B78CF",
+    left_dye_deep="#163A86",
+    left_text="#2259AE",
+    right_dye="#BC4AA4",
+    right_dye_deep="#74206A",
+    right_text="#97307F",
+    cell="#CFC9DE",
+    cell_deep="#B6AFCB",
+    success_fg="#1F6B45",
+    warning_fg="#7A4A00",
+    danger_fg="#A3201A",
+    log_bg="#FFFFFF",
 )
 
-THEME_COOL_CYAN = Theme(
-    id="cool_cyan",
-    name_en="Cool Cyan",
-    name_zh="冷白·电青",
-    appearance="light",
-    paper_0="#FFFFFF",
-    paper_50="#F6F8F8",
-    paper_100="#EEF2F2",
-    paper_200="#E4EAEA",
-    line_200="#DDE4E4",
-    line_300="#C9D3D3",
-    line_400="#849091",
-    control_off="#8A9697",
-    ink_500="#5F6B6D",
-    ink_600="#465153",
-    ink_700="#323B3D",
-    ink_900="#1C2526",
-    teal_50="#E6F4F8",
-    teal_100="#CCE8F0",
-    teal_200="#99D1E1",
-    teal_500="#07819E",
-    teal_600="#06718B",
-    teal_700="#055F75",
-    verm_50="#FCECE9",
-    verm_100="#F8D5CF",
-    verm_200="#F0AA9E",
-    verm_500="#D93E24",
-    verm_600="#B8321C",
-    verm_700="#962816",
-    success_fg="#276B43",
-    success_accent="#2F7D4F",
-    success_bg="#E9F3EC",
-    warning_fg="#8A5508",
-    warning_accent="#C98A1E",
-    warning_bg="#FBF1DE",
-    log_bg="#FAFBFB",
-    danger_text="#B8321C",
-    highlight="#07819E",
-)
-
-THEME_INK_NIGHT = Theme(
-    id="ink_night",
-    name_en="Ink Night",
-    name_zh="墨夜·青朱",
+THEME_DARK = Theme(
+    id="dark",
+    name_en="Dark",
+    name_zh="深色",
     appearance="dark",
-    paper_0="#121A21",
-    paper_50="#0B1015",
-    paper_100="#18222B",
-    paper_200="#1F2B35",
-    line_200="#22303B",
-    line_300="#2C3C49",
-    line_400="#5A6E7C",
-    control_off="#5F7280",
-    ink_500="#8395A1",
-    ink_600="#A3B2BC",
-    ink_700="#C2CED6",
-    ink_900="#DCE6EC",
-    teal_50="#153035",
-    teal_100="#173F43",
-    teal_200="#1B5B5C",
-    teal_500="#2BD4CB",
-    teal_600="#22BFB7",
-    teal_700="#6BE3DC",
-    verm_50="#2E2226",
-    verm_100="#41272A",
-    verm_200="#65302E",
-    verm_500="#FF5A47",
-    verm_600="#FF6B5A",
-    verm_700="#FF8A7D",
-    success_fg="#3DD68C",
-    success_accent="#3DD68C",
-    success_bg="#17312E",
-    warning_fg="#F2B347",
-    warning_accent="#F2B347",
-    warning_bg="#2D2C26",
-    log_bg="#0E151B",
-    danger_text="#FF6B5A",
-    highlight="#2BD4CB",
+    stage="#0D0B16",
+    panel="#1A1727",
+    field="#272338",
+    hover="#332D49",
+    line="#332D49",
+    control="#8D86A6",
+    track="#3A3450",
+    ink="#F0EDF8",
+    ink_hover="#CFC8E2",
+    ink_soft="#C1BDD3",
+    on_ink="#1A1727",
+    focus="#3D86F0",
+    left_dye="#8CC4FF",
+    left_dye_deep="#5C9DF7",
+    left_text="#7DB6FF",
+    right_dye="#FF9DE6",
+    right_dye_deep="#EE72CE",
+    right_text="#F488D6",
+    cell="#4F4A68",
+    cell_deep="#5F5978",
+    success_fg="#5FD39A",
+    warning_fg="#F2B84B",
+    danger_fg="#FF8A80",
+    log_bg="#14111F",
 )
 
-THEME_GRAPHITE_BRONZE = Theme(
-    id="graphite_bronze",
-    name_en="Graphite Bronze",
-    name_zh="石墨·青铜",
-    appearance="dark",
-    paper_0="#191E1D",
-    paper_50="#111414",
-    paper_100="#1F2524",
-    paper_200="#262D2C",
-    line_200="#2B3331",
-    line_300="#36403E",
-    line_400="#68746F",
-    control_off="#6B7673",
-    ink_500="#9C998F",
-    ink_600="#B5B2A8",
-    ink_700="#CDCAC1",
-    ink_900="#E6E3DA",
-    teal_50="#1E302D",
-    teal_100="#213C37",
-    teal_200="#26534B",
-    teal_500="#3FB5A0",
-    teal_600="#37A391",
-    teal_700="#6CCDBB",
-    verm_50="#2E231F",
-    verm_100="#3C2621",
-    verm_200="#572B23",
-    verm_500="#C9442F",
-    verm_600="#E5694F",
-    verm_700="#EE8A74",
-    success_fg="#6FCF97",
-    success_accent="#6FCF97",
-    success_bg="#23332C",
-    warning_fg="#E0A33A",
-    warning_accent="#E0A33A",
-    warning_bg="#312E21",
-    log_bg="#151918",
-    danger_text="#E5694F",
-    highlight="#C8A15A",
-)
+THEMES: dict[str, Theme] = {theme.id: theme for theme in (THEME_LIGHT, THEME_DARK)}
+DEFAULT_THEME = "light"
 
-
-PAPER_0 = THEME_COOL_TEAL.paper_0
-PAPER_50 = THEME_COOL_TEAL.paper_50
-PAPER_100 = THEME_COOL_TEAL.paper_100
-PAPER_200 = THEME_COOL_TEAL.paper_200
-LINE_200 = THEME_COOL_TEAL.line_200
-LINE_300 = THEME_COOL_TEAL.line_300
-LINE_400 = THEME_COOL_TEAL.line_400
-CONTROL_OFF = THEME_COOL_TEAL.control_off
-INK_500 = THEME_COOL_TEAL.ink_500
-INK_600 = THEME_COOL_TEAL.ink_600
-INK_700 = THEME_COOL_TEAL.ink_700
-INK_900 = THEME_COOL_TEAL.ink_900
-
-TEAL_50 = THEME_COOL_TEAL.teal_50
-TEAL_100 = THEME_COOL_TEAL.teal_100
-TEAL_200 = THEME_COOL_TEAL.teal_200
-TEAL_500 = THEME_COOL_TEAL.teal_500
-TEAL_600 = THEME_COOL_TEAL.teal_600
-TEAL_700 = THEME_COOL_TEAL.teal_700
-
-VERM_50 = THEME_COOL_TEAL.verm_50
-VERM_100 = THEME_COOL_TEAL.verm_100
-VERM_200 = THEME_COOL_TEAL.verm_200
-VERM_500 = THEME_COOL_TEAL.verm_500
-VERM_600 = THEME_COOL_TEAL.verm_600
-VERM_700 = THEME_COOL_TEAL.verm_700
-
-SUCCESS_FG = THEME_COOL_TEAL.success_fg
-SUCCESS_ACCENT = THEME_COOL_TEAL.success_accent
-SUCCESS_BG = THEME_COOL_TEAL.success_bg
-WARNING_FG = THEME_COOL_TEAL.warning_fg
-WARNING_ACCENT = THEME_COOL_TEAL.warning_accent
-WARNING_BG = THEME_COOL_TEAL.warning_bg
-
-# Spec section 7.2 gives this log-surface value explicitly; it is not in section 1.
-LOG_BG = THEME_COOL_TEAL.log_bg
-
-DANGER_TEXT = THEME_COOL_TEAL.danger_text
-HIGHLIGHT = THEME_COOL_TEAL.highlight
-
-THEMES: dict[str, Theme] = {
-    theme.id: theme
-    for theme in (THEME_COOL_TEAL, THEME_COOL_CYAN, THEME_INK_NIGHT, THEME_GRAPHITE_BRONZE)
-}
-DEFAULT_THEME = "cool_teal"
-
-# Per-theme header marks (transparent 256x256 PNGs in resources/gui). The
-# window/EXE icon is separate and stays hemispec.ico / hemispec.png.
+# Header marks (transparent 256x256 PNGs in resources/gui). The window/EXE icon
+# is separate and stays hemispec.ico / hemispec.png.
 THEME_MARK_FILES: dict[str, str] = {
-    "cool_teal": "hemispec_mark_cool_teal.png",
-    "cool_cyan": "hemispec_mark_cool_cyan.png",
-    "ink_night": "hemispec_mark_ink_night.png",
-    "graphite_bronze": "hemispec_mark_graphite_bronze.png",
+    "light": "hemispec_mark_light.png",
+    "dark": "hemispec_mark_dark.png",
 }
+SECTION_CELLS_FILE = "section_cells.npz"
 
-_THEME_COLOR_FIELDS: tuple[str, ...] = (
-    "paper_0",
-    "paper_50",
-    "paper_100",
-    "paper_200",
-    "line_200",
-    "line_300",
-    "line_400",
-    "control_off",
-    "ink_500",
-    "ink_600",
-    "ink_700",
-    "ink_900",
-    "teal_50",
-    "teal_100",
-    "teal_200",
-    "teal_500",
-    "teal_600",
-    "teal_700",
-    "verm_50",
-    "verm_100",
-    "verm_200",
-    "verm_500",
-    "verm_600",
-    "verm_700",
-    "success_fg",
-    "success_accent",
-    "success_bg",
-    "warning_fg",
-    "warning_accent",
-    "warning_bg",
-    "log_bg",
-    "danger_text",
-    "highlight",
+STAGE = THEME_LIGHT.stage
+PANEL = THEME_LIGHT.panel
+FIELD = THEME_LIGHT.field
+HOVER = THEME_LIGHT.hover
+LINE = THEME_LIGHT.line
+CONTROL = THEME_LIGHT.control
+TRACK = THEME_LIGHT.track
+INK = THEME_LIGHT.ink
+INK_HOVER = THEME_LIGHT.ink_hover
+INK_SOFT = THEME_LIGHT.ink_soft
+ON_INK = THEME_LIGHT.on_ink
+FOCUS = THEME_LIGHT.focus
+LEFT_DYE = THEME_LIGHT.left_dye
+LEFT_DYE_DEEP = THEME_LIGHT.left_dye_deep
+LEFT_TEXT = THEME_LIGHT.left_text
+RIGHT_DYE = THEME_LIGHT.right_dye
+RIGHT_DYE_DEEP = THEME_LIGHT.right_dye_deep
+RIGHT_TEXT = THEME_LIGHT.right_text
+CELL = THEME_LIGHT.cell
+CELL_DEEP = THEME_LIGHT.cell_deep
+SUCCESS_FG = THEME_LIGHT.success_fg
+WARNING_FG = THEME_LIGHT.warning_fg
+DANGER_FG = THEME_LIGHT.danger_fg
+LOG_BG = THEME_LIGHT.log_bg
+
+_THEME_COLOR_FIELDS: tuple[str, ...] = tuple(
+    field.name for field in fields(Theme) if field.name not in ("id", "name_en", "name_zh", "appearance")
 )
 
 
@@ -424,15 +272,33 @@ def apply_theme_globals(theme_id: str) -> None:
         globals_[name.upper()] = getattr(theme, name)
     ctk.set_appearance_mode(theme.appearance)
 
-# Layout: a fixed-width configuration panel on the left and the run workspace on
-# the right from 1060 logical width upward; one scrolling column below it.
-RESPONSIVE_BREAKPOINT = 1060
-RESPONSIVE_DEBOUNCE_MS = 150
-CONFIG_PANEL_WIDTH = 500
-PANEL_PAD_X = 24
-BLOCK_GAP = 12
 
-# Spec section 7.3: toggle capsule geometry in logical units.
+def _stage_colors() -> dict[str, object]:
+    """Current theme colors in the form the run-area canvases read."""
+
+    return {
+        "stage": STAGE,
+        "track": TRACK,
+        "control": CONTROL,
+        "ink": INK,
+        "ink_soft": INK_SOFT,
+        "danger": DANGER_FG,
+        "left_text": LEFT_TEXT,
+        "right_text": RIGHT_TEXT,
+        "cell": (CELL, CELL_DEEP),
+        "left": (LEFT_DYE, LEFT_DYE_DEEP),
+        "right": (RIGHT_DYE, RIGHT_DYE_DEEP),
+    }
+
+
+# Layout: a fixed settings column on the left, the run area on the right.
+PANEL_WIDTH = 348
+PANEL_PAD_X = 24
+PANEL_TEXT_WIDTH = PANEL_WIDTH - 2 * PANEL_PAD_X - 12
+STAGE_PAD_X = 40
+STAGE_MIN_WIDTH = 480
+
+# Toggle capsule geometry in logical units.
 TOGGLE_TRACK_W = 40
 TOGGLE_TRACK_H = 22
 TOGGLE_RADIUS = 11
@@ -446,140 +312,150 @@ COPY_FEEDBACK_MS = 1500
 ELAPSED_TICK_MS = 1000
 AUTOSCROLL_SLACK = 0.01
 
-# Spec section 7.3: stepper nodes in display order.
-STEPPER_NODES = ("l_to_r", "r_to_l", "merge", "roi", "summary")
-STEPPER_STAGE_TO_NODE = {
-    "l_to_r": "l_to_r",
-    "r_to_l": "r_to_l",
-    "merge": "merge",
-    "roi": "roi",
-    "summary": "summary",
-    "classifier": "summary",
-    "trt": "summary",
-}
+# Workflow steps in run order. Classifier and test-retest join the rail only when
+# they are switched on.
+RUN_STEPS = ("l_to_r", "r_to_l", "merge", "roi", "summary")
+OPTIONAL_STEPS = ("classifier", "trt")
 
 TRANSLATIONS: dict[str, tuple[str, str]] = {
-    "subtitle": ("ANS/RNS Generation Workbench", "ANS/RNS 生成工作台"),
-    "theme_label": ("Theme", "主题"),
-    "status_ready": ("Ready", "就绪"),
-    "status_running": ("Running HemiSpec workflow", "正在运行 HemiSpec 工作流"),
-    "status_stopping": ("Stop requested — finishing current file", "已请求停止 — 正在完成当前文件"),
-    "status_done": ("Completed", "已完成"),
-    "status_failed": ("Failed", "运行失败"),
-    "status_stopped": ("Stopped", "已停止"),
-    "status_copied": ("CLI command copied", "CLI 命令已复制"),
-    "status_closing": ("Closing after current file", "将在当前文件完成后关闭"),
-    "mode_checking": ("checking", "检查中"),
+    # Settings column
+    "input_title": ("Gray-matter maps", "灰质图"),
+    "input_hint": (
+        "Preprocessed *_GM_masked.nii.gz files, not raw T1 scans.",
+        "需要预处理后的 *_GM_masked.nii.gz，不能直接用原始 T1。",
+    ),
+    "input_match_count": ("{n} files found", "找到 {n} 个文件"),
+    "input_no_matches": ("No matching files", "没有匹配的文件"),
+    "output_title": ("Save results to", "结果保存到"),
+    "output_hint": ("Use a new or empty folder for each run.", "每次运行请用新的或空的文件夹。"),
+    "also_title": ("Options", "可选内容"),
+    "switch_roi": ("ROI table", "ROI 表"),
+    "switch_classifier": ("Hemisphere classifier check", "半球分类器验证"),
+    "note_classifier": ("Uses the ROI table and turns it on.", "需要 ROI 表，会一并打开。"),
+    "switch_trt": ("Test–retest reliability", "重测信度"),
+    "note_trt": ("Needs two sessions per participant.", "每位被试需要两次扫描。"),
+    "switch_keep": ("Keep intermediate files", "保留中间文件"),
+    "note_keep": (
+        "Reconstructions and one-direction maps. Deleted at the end if off.",
+        "重建结果和单方向指标图。关闭时，运行成功后会删除。",
+    ),
+    "atlas_ready": ("Atlas: {name}", "图谱：{name}"),
+    "atlas_no_labels": (
+        "Atlas: {name}. No label table, so regions are numbered.",
+        "图谱：{name}。没有标签表，脑区只有编号。",
+    ),
+    "atlas_missing": (
+        "No atlas file found. Choose one, or the table is skipped.",
+        "没有找到图谱文件。请选择一个，否则不会生成 ROI 表。",
+    ),
+    "atlas_change": ("Change atlas", "更换图谱"),
+    "atlas_hide": ("Hide atlas files", "收起图谱文件"),
+    "field_atlas": ("Atlas (NIfTI)", "图谱（NIfTI）"),
+    "field_labels": ("Label table", "标签表"),
+    "env_title": ("Environment", "运行环境"),
     "mode_lightweight": ("Lightweight", "轻量模式"),
     "mode_model_enabled": ("Model-enabled", "完整模型"),
-    "summary_default": (
-        "Primary output: voxel-wise ANS/RNS maps",
-        "主要输出：体素级 ANS/RNS 图",
-    ),
-    "summary_done": ("Completed: {path}", "已完成：{path}"),
-    "input_output_title": ("Input & output", "输入与输出"),
-    "optional_title": ("Optional analysis", "可选分析"),
-    "cli_title": ("Equivalent CLI", "等效命令行"),
-    "log_title": ("Log", "日志"),
     "chip_ready": ("Ready", "就绪"),
     "chip_partial": ("Partial", "部分缺失"),
     "chip_missing": ("Missing", "缺失"),
     "chip_optional": ("Optional", "可选"),
-    "button_refresh": ("Refresh", "刷新"),
-    "stepper_l_to_r": ("L→R", "左→右"),
-    "stepper_r_to_l": ("R→L", "右→左"),
-    "stepper_merge": ("Merge", "合并"),
-    "stepper_roi": ("ROI", "ROI"),
-    "stepper_summary": ("Summary", "汇总"),
-    "stepper_skipped": ("skipped", "跳过"),
-    "input_title": ("Input GM maps", "输入灰质图"),
-    "input_placeholder": (
-        r"Folder or glob, e.g. D:\data\*_GM_masked.nii.gz",
-        r"文件夹或 glob，例如 D:\data\*_GM_masked.nii.gz",
+    "asset_dgn": ("DGN models", "DGN 模型"),
+    "asset_atlas": ("Atlas", "脑区图谱"),
+    "asset_classifier": ("Classifier", "分类器"),
+    "asset_torch": ("PyTorch", "PyTorch"),
+    # What to know before pressing Run, most serious first
+    "env_no_torch": ("PyTorch is missing, so runs will fail", "缺少 PyTorch，无法完成运行"),
+    "env_classifier_atlas": (
+        "The classifier check needs an atlas",
+        "半球分类器验证需要图谱",
     ),
-    "note_preprocess": (
-        PREPROCESS_NOTE,
-        "输入应为预处理后的灰质图，通常以 *_GM_masked.nii.gz 结尾。请先运行随包提供的预处理脚本。",
-    ),
-    "output_title": ("Output folder", "输出文件夹"),
-    "note_output": (
-        "Choose where HemiSpec writes reconstructions, maps, tables, and logs.",
-        "选择 HemiSpec 写入重建图、指标图、表格和日志的位置。",
-    ),
-    "output_hint": (
-        "Results go to voxel_maps/, tables/ and validation/. intermediate/ is deleted after "
-        'the run unless "Keep intermediate files" is on.',
-        "结果写入 voxel_maps/、tables/ 和 validation/；除非开启「保留中间文件」，"
-        "intermediate/ 会在运行结束后删除。",
-    ),
-    "status_title": ("Environment", "运行环境"),
-    "note_status": (
-        "Check Environment before a long run. DGN models are the released HemiSpec defaults "
-        "and can auto-download into the user cache; PyTorch is still required in the active "
-        "environment.",
-        "长时间运行前请检查运行环境。DGN 模型使用 HemiSpec 发布的默认资产，可自动下载到用户缓存；"
-        "当前 Python 环境仍需安装 PyTorch。",
-    ),
-    "roi_title": ("Optional ROI table", "可选 ROI 表"),
-    "note_roi": (
-        "Voxel-wise ANS/RNS maps are the primary output. Export ROI table is optional and can "
-        "use the default Atlas or a custom atlas/label table.",
-        "体素级 ANS/RNS 图是主要输出。导出 ROI 表为可选项，可使用默认脑区图谱或自定义脑区图谱/标签表。",
-    ),
-    "validation_title": ("Optional validation", "可选验证"),
-    "note_validation": (
-        "Hemisphere-classifier validation uses ROI features, so enabling it also enables ROI "
-        "table export. Test–retest reliability (TRT) uses the default paired-session settings. "
-        "Advanced settings remain available through the CLI/API.",
-        "半球分类器验证使用 ROI 特征，因此启用它会同时启用 ROI 表导出。重测信度（TRT）使用默认配对会话设置；"
-        "高级参数仍可通过 CLI/API 使用。",
-    ),
-    "note_trt": (
-        "Runs the paired-session reliability check with the default settings.",
-        "使用默认配对会话设置运行重测信度检查。",
-    ),
-    "note_keep": (
-        "Keeps intermediate reconstructions, direction metrics, and combined maps.",
-        "保留中间重建结果、方向指标与合并图。",
-    ),
-    "run_title": ("Run", "开始运行"),
-    "note_run": (
-        "Review the Equivalent CLI, run the workflow, and inspect the Log.",
-        "检查等效命令行，运行工作流并查看日志。",
-    ),
-    "field_input": ("Input GM maps", "输入灰质图"),
-    "field_output": ("Output folder", "输出文件夹"),
-    "field_atlas": ("ROI atlas NIfTI", "ROI 脑区图谱 NIfTI"),
-    "field_labels": ("Label table", "标签表"),
+    "env_no_models": ("Models are incomplete or not downloaded", "模型不完整或尚未下载"),
+    "env_no_atlas": ("No atlas, so no ROI table", "没有图谱，不会生成 ROI 表"),
+    "env_ready": ("Environment ready", "运行环境就绪"),
+    "env_details": ("Details", "详情"),
+    # Buttons
     "button_browse": ("Browse", "浏览"),
-    "switch_roi": ("Export ROI table", "导出 ROI 表"),
-    "switch_classifier": ("Hemisphere-classifier validation", "半球分类器验证"),
-    "classifier_needs_roi": ("Requires the ROI table", "需要 ROI 表"),
-    "switch_trt": ("Test–retest reliability (TRT)", "重测信度（TRT）"),
-    "switch_keep": ("Keep intermediate files", "保留中间文件"),
-    "on": ("On", "开"),
-    "off": ("Off", "关"),
+    "button_open_folder": ("Open", "打开"),
+    "button_refresh": ("Check again", "重新检查"),
     "button_run": ("Run", "开始运行"),
+    "button_run_count": ("Run {scans}", "运行 {scans}"),
     "button_running": ("Running…", "运行中…"),
     "button_stop": ("Stop", "停止"),
-    "button_stop_requested": ("Stop requested…", "已请求停止…"),
-    "button_copy": ("Copy", "复制"),
-    "button_copied": ("Copied ✓", "已复制 ✓"),
+    "button_stop_requested": ("Stopping…", "正在停止…"),
+    "button_copy": ("Copy command", "复制命令"),
     "button_copy_log": ("Copy log", "复制日志"),
-    "button_open": ("Open output", "打开输出"),
-    # Spec section 7.2/7.4: the output-row button reads "Open" / "打开"; the
-    # log toolbar keeps "Open output" / "打开输出".
-    "button_open_folder": ("Open", "打开"),
-    "button_clear": ("Clear Log", "清空日志"),
-    "status_log_copied": ("Log copied", "日志已复制"),
-    "status_run_failed": ("Run failed — see log", "运行失败，请查看日志"),
-    "status_validating_classifier": ("Validating classifier…", "正在验证分类器…"),
-    "status_validating_trt": (
-        "Validating test–retest reliability…",
-        "正在验证重测信度…",
+    "button_copied": ("Copied ✓", "已复制 ✓"),
+    "button_clear": ("Clear log", "清空日志"),
+    "button_open": ("Open results", "打开结果"),
+    "log_show": ("Show log", "显示日志"),
+    "log_hide": ("Hide log", "收起日志"),
+    "cli_show": ("Show command", "显示命令"),
+    "cli_hide": ("Hide command", "收起命令"),
+    # Run area
+    "scans_one": ("{n} scan", "{n} 份扫描"),
+    "scans_many": ("{n} scans", "{n} 份扫描"),
+    "head_choose": ("Choose gray-matter maps to start", "先选择灰质图"),
+    "head_ready": ("Ready to run {scans}", "可以运行 {scans}"),
+    "head_prepare": ("Preparing the run", "正在准备运行"),
+    "head_models": ("Preparing the models", "正在准备模型"),
+    "head_l_to_r": ("Reconstructing the right hemisphere", "正在重建右半球"),
+    "head_r_to_l": ("Reconstructing the left hemisphere", "正在重建左半球"),
+    "head_merge": ("Merging both hemispheres", "正在合并左右半球"),
+    "head_roi": ("Writing the ROI table", "正在生成 ROI 表"),
+    "head_summary": ("Writing the summary", "正在写入汇总"),
+    "head_classifier": ("Checking with the hemisphere classifier", "正在进行半球分类器验证"),
+    "head_trt": ("Measuring test–retest reliability", "正在计算重测信度"),
+    "head_stopping": ("Stopping after the current file", "完成当前文件后停止"),
+    "head_closing": ("Closing after the current file", "完成当前文件后关闭"),
+    "head_stopped": ("Run stopped", "运行已停止"),
+    "head_failed": ("Run failed at: {step}", "运行失败，停在：{step}"),
+    "head_failed_scan": ("Run failed at: {step}, scan {n} of {total}", "运行失败，停在：{step}，第 {n}/{total} 份"),
+    "head_done": ("Finished {scans} in {clock}", "{scans}已完成，用时 {clock}"),
+    "idle_note": (
+        "Each hemisphere is reconstructed from the other, then compared to give ANS and RNS maps.",
+        "用一侧半球重建另一侧，再与实际图像比较，得到 ANS 和 RNS 图。",
     ),
-    "input_match_count": ("{n} files found", "找到 {n} 个文件"),
-    "input_no_matches": ("No matching files", "没有匹配的文件"),
+    "done_note": ("ANS and RNS maps are in {path}", "ANS 和 RNS 图保存在 {path}"),
+    "kept_note": (
+        "Files written so far stay in the output folder. A new run starts from the first scan.",
+        "已写入的文件保留在输出文件夹中。重新运行会从第一份扫描开始。",
+    ),
+    "current_file": ("Current file: {name}", "当前文件：{name}"),
+    "computing_note": ("Computing ANS and RNS for this hemisphere", "正在计算这一侧的 ANS 和 RNS"),
+    "progress_counted": (
+        "{done} of {total} · {percent} of this step · {clock} elapsed",
+        "已完成 {done}/{total} · 本步骤 {percent} · 已用 {clock}",
+    ),
+    "progress_clock": ("{clock} elapsed", "已用 {clock}"),
+    "section_caption": (
+        "Color shows finished scans, not a measurement.",
+        "颜色只表示完成进度，不是测量结果。",
+    ),
+    "side_left": ("Left", "左半球"),
+    "side_right": ("Right", "右半球"),
+    "side_from_right": ("reconstructed from the right", "由右半球重建"),
+    "side_from_left": ("reconstructed from the left", "由左半球重建"),
+    "side_waiting": ("Waiting", "等待中"),
+    "side_active": ("In progress", "进行中"),
+    "side_done": ("✓ Done", "✓ 已完成"),
+    "side_stopped": ("Stopped here", "停在这里"),
+    # Step names, also used for the rail
+    "stage_l_to_r": ("Right hemisphere", "右半球"),
+    "stage_r_to_l": ("Left hemisphere", "左半球"),
+    "stage_merge": ("Merge", "合并"),
+    "stage_roi": ("ROI table", "ROI 表"),
+    "stage_summary": ("Summary", "汇总"),
+    "stage_classifier": ("Classifier", "分类器"),
+    "stage_trt": ("Test–retest", "重测信度"),
+    "stage_queued": ("Preparation", "准备"),
+    "short_l_to_r": ("Right", "右"),
+    "short_r_to_l": ("Left", "左"),
+    "short_merge": ("Merge", "合并"),
+    "short_roi": ("ROI", "ROI"),
+    "short_summary": ("Sum.", "汇总"),
+    "short_classifier": ("Class.", "分类"),
+    "short_trt": ("Retest", "重测"),
+    # Dialogs
     "dialog_no_inputs_title": ("No input files", "没有输入文件"),
     "dialog_no_inputs_body": (
         "No input files match: {glob}",
@@ -590,37 +466,9 @@ TRANSLATIONS: dict[str, tuple[str, str]] = {
         "The output folder is not empty. Existing files may be overwritten. Continue?",
         "输出文件夹非空，已有文件可能被覆盖。继续吗？",
     ),
-    "cli_hint": (
-        "Equivalent CLI command for reproducibility. Atlas and label table are optional "
-        "reference files for ROI table export; turn off Export ROI table to omit them.",
-        "用于复现的等效命令行。脑区图谱与标签表是 ROI 表导出的可选参考文件；"
-        "关闭「导出 ROI 表」即可省略它们。",
-    ),
-    "stage_idle": ("Idle", "空闲"),
-    "stage_queued": ("Queued", "已排队"),
-    "stage_l_to_r": ("L → R reconstruction", "左 → 右重建"),
-    "stage_r_to_l": ("R → L reconstruction", "右 → 左重建"),
-    "stage_merge": ("Merging bilateral maps", "合并双侧图"),
-    "stage_roi": ("Exporting ROI table", "导出 ROI 表"),
-    "stage_summary": ("Writing summary", "写入汇总"),
-    "stage_classifier": ("Classifier validation", "分类器验证"),
-    "stage_trt": ("TRT reliability", "TRT 可靠性"),
-    "asset_dgn": ("DGN models", "DGN 模型"),
-    "asset_atlas": ("Atlas", "脑区图谱"),
-    "asset_classifier": ("Classifier", "分类器"),
-    "asset_torch": ("PyTorch", "PyTorch"),
-    "badge_found": ("found", "已找到"),
-    "badge_missing": ("missing", "缺失"),
     "dialog_invalid_title": ("Invalid HemiSpec configuration", "HemiSpec 配置无效"),
     "dialog_cli_title": ("Cannot build CLI command", "无法生成 CLI 命令"),
-    "dialog_output_missing_title": ("Output folder not found", "未找到输出文件夹"),
-    "dialog_output_missing_body": (
-        "Run the workflow first, or choose an existing output folder.",
-        "请先运行工作流，或选择一个已存在的输出文件夹。",
-    ),
     "dialog_open_title": ("Cannot open output folder", "无法打开输出文件夹"),
-    "dialog_failed_title": ("HemiSpec workflow failed", "HemiSpec 工作流失败"),
-    "dialog_missing_dep_title": ("Missing HemiSpec GUI dependency", "缺少 HemiSpec GUI 依赖"),
     "dialog_close_title": ("HemiSpec is running", "HemiSpec 正在运行"),
     "dialog_close_body": (
         "A run is still in progress. Stop it and exit?",
@@ -628,15 +476,9 @@ TRANSLATIONS: dict[str, tuple[str, str]] = {
     ),
 }
 
-_STAGE_KEYS = {
-    "l_to_r": "stage_l_to_r",
-    "r_to_l": "stage_r_to_l",
-    "merge": "stage_merge",
-    "roi": "stage_roi",
-    "summary": "stage_summary",
-    "classifier": "stage_classifier",
-    "trt": "stage_trt",
-}
+_STAGE_KEYS = {step: f"stage_{step}" for step in RUN_STEPS + OPTIONAL_STEPS}
+# Hemisphere filled in by each reconstruction step: L→R predicts the right side.
+SIDE_OF_STEP = {"l_to_r": "right", "r_to_l": "left"}
 
 _WORKFLOW_STAGE_PATTERNS = (
     (r"\[workflow\]\s+Running L_to_R inference and metrics", "l_to_r"),
@@ -718,7 +560,7 @@ def parse_stage_line(line: str) -> ProgressUpdate | None:
 def stage_display(stage: str, language: str = "en") -> str:
     """Return the localized display label for a parsed stage code."""
 
-    key = _STAGE_KEYS.get(stage, "stage_idle")
+    key = _STAGE_KEYS.get(stage, "stage_queued")
     return translate(key, language)
 
 
@@ -741,6 +583,8 @@ _FONT_FAMILIES_DARWIN = {
     "en": ("SF Pro Text", "Helvetica Neue", "Arial"),
     "zh": ("PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Arial"),
 }
+# Headlines and the large counts.
+_DISPLAY_FAMILIES = ("Bahnschrift", "DIN Alternate", "Segoe UI Semibold", "Helvetica Neue", "Arial")
 _MONO_FAMILIES = ("Cascadia Code", "Cascadia Mono", "Consolas", "Courier New")
 
 
@@ -754,12 +598,16 @@ def _first_available_family(families: tuple[str, ...], available: set[str] | Non
     return families[0]
 
 
-def gui_font_families(language: str = "en", mono: bool = False, available: set[str] | None = None) -> str:
-    """Return the spec's GUI font family for the current OS and language (section 2.2)."""
+def gui_font_families(
+    language: str = "en", mono: bool = False, available: set[str] | None = None, display: bool = False
+) -> str:
+    """Return the GUI font family for the current OS and language."""
 
     if mono:
         return _first_available_family(_MONO_FAMILIES, available)
     zh = str(language).lower().startswith("zh")
+    if display and not zh:
+        return _first_available_family(_DISPLAY_FAMILIES, available)
     if sys.platform == "darwin":
         return _first_available_family(_FONT_FAMILIES_DARWIN["zh" if zh else "en"], available)
     return _first_available_family(_FONT_FAMILIES["zh" if zh else "en"], available)
@@ -843,13 +691,16 @@ def gui_theme_mark_path(theme_id: str) -> Path | None:
 
 
 def find_matching_inputs(input_glob: str) -> tuple[Path, ...]:
-    """Return regular files matched by the normalized GM input glob."""
+    """Return the files the workflow will process for this GM input glob.
+
+    This uses the same matching as inference, where ``**`` covers exactly one
+    folder level, so the count on screen is the count that runs.
+    """
 
     pattern = _normalize_input_glob(input_glob)
     if not pattern:
         return ()
-    matches = (Path(path) for path in glob.glob(pattern, recursive=True))
-    return tuple(sorted(path for path in matches if path.is_file()))
+    return tuple(path for path in list_from_glob(pattern) if path.is_file())
 
 
 def output_dir_is_nonempty(path: Path) -> bool:
@@ -918,66 +769,101 @@ def match_count_display(count: int | None, language: str = "en") -> tuple[str, s
     """Return the spec section 7.2 live match text and its status color."""
 
     if count is None or count <= 0:
-        return translate("input_no_matches", language), VERM_700
-    return translate("input_match_count", language).format(n=count), SUCCESS_FG
-
-
-_STATUS_STAGE_LABEL_KEYS = {
-    "queued": "stage_queued",
-    "l_to_r": "stepper_l_to_r",
-    "r_to_l": "stepper_r_to_l",
-    "merge": "stepper_merge",
-    "roi": "stepper_roi",
-    "summary": "stepper_summary",
-}
+        return "! " + translate("input_no_matches", language), WARNING_FG
+    return "✓ " + translate("input_match_count", language).format(n=count), SUCCESS_FG
 
 
 def format_elapsed(seconds: float) -> str:
-    """Format elapsed seconds as the spec's ``MM:SS`` clock."""
+    """Format elapsed seconds as ``MM:SS``, or ``H:MM:SS`` from one hour up."""
 
     total = max(0, int(seconds))
-    return f"{total // 60:02d}:{total % 60:02d}"
+    hours, rest = divmod(total, 3600)
+    clock = f"{rest // 60:02d}:{rest % 60:02d}"
+    return f"{hours}:{clock}" if hours else clock
 
 
 def format_percent(fraction: float | None) -> str:
-    """Format a 0..1 fraction as the spec's integer percentage."""
+    """Format a 0..1 fraction as an integer percentage."""
 
     value = 0.0 if fraction is None else max(0.0, min(1.0, float(fraction)))
     return f"{int(value * 100 + 0.5)}%"
 
 
-def status_stage_text(
-    stage: str | None,
-    current: int | None = None,
-    total: int | None = None,
-    language: str = "en",
+def scan_count_text(count: int, language: str = "en") -> str:
+    """Return ``1 scan`` / ``24 scans`` in the UI language."""
+
+    return translate("scans_one" if count == 1 else "scans_many", language).format(n=count)
+
+
+def run_progress_text(
+    finished: int | None, total: int | None, elapsed_seconds: float, language: str = "en"
 ) -> str:
-    """Return the left side of the run status line, e.g. ``R→L 12/24``."""
+    """Return the progress line of a running step.
 
-    if stage == "classifier":
-        return translate("status_validating_classifier", language)
-    if stage == "trt":
-        return translate("status_validating_trt", language)
-    key = _STATUS_STAGE_LABEL_KEYS.get(stage or "")
-    label = translate(key, language) if key else translate("stage_idle", language)
-    if current is not None and total:
-        return f"{label} {current}/{total}"
-    return label
+    The percentage always names its scope, because the run continues with other
+    steps after the current one reaches 100%.
+    """
+
+    clock = format_elapsed(elapsed_seconds)
+    if finished is None or not total:
+        return translate("progress_clock", language).format(clock=clock)
+    return translate("progress_counted", language).format(
+        done=finished, total=total, percent=format_percent(finished / total), clock=clock
+    )
 
 
-def status_line_text(
-    stage: str | None,
-    current: int | None,
-    total: int | None,
-    fraction: float | None,
-    elapsed_seconds: float,
-    language: str = "en",
+def finished_count(update: ProgressUpdate) -> int | None:
+    """Files finished according to one log line; a ``start`` line is not finished yet."""
+
+    if update.current is None:
+        return None
+    return max(0, update.current - 1) if update.detail.startswith("start ") else update.current
+
+
+def rail_states(
+    steps: tuple[str, ...], current: str | None, phase: str, seen: set[str], disabled: set[str]
+) -> dict[str, str]:
+    """Return the state of every workflow step for the rail.
+
+    ``seen`` holds the steps the log has reported. A step the run passed without
+    reporting it (for example the ROI table when no atlas exists) counts as
+    skipped, never as done.
+    """
+
+    position = steps.index(current) if current in steps else -1
+    if phase == "done":
+        position = len(steps)
+    here = {"running": "active", "failed": "error", "stopped": "stopped"}.get(phase, "pending")
+    states: dict[str, str] = {}
+    for index, step in enumerate(steps):
+        if index == position:
+            states[step] = here
+        elif step in disabled:
+            states[step] = "skipped"
+        elif index < position:
+            states[step] = "done" if step in seen else "skipped"
+        else:
+            states[step] = "pending"
+    return states
+
+
+def environment_note(
+    states: dict[str, str], *, atlas_found: bool, roi_enabled: bool, classifier_required: bool
 ) -> tuple[str, str]:
-    """Return the spec section 7.2 status-line pair (left, right)."""
+    """Return the most serious environment message as ``(translation key, level)``.
 
-    left = status_stage_text(stage, current, total, language)
-    right = f"{format_percent(fraction)} · {format_elapsed(elapsed_seconds)}"
-    return left, right
+    ``states`` maps asset keys to ``runtime_status_state`` values.
+    """
+
+    if states.get("torch") != "ready":
+        return "env_no_torch", "danger"
+    if classifier_required and not atlas_found:
+        return "env_classifier_atlas", "danger"
+    if states.get("dgn") != "ready":
+        return "env_no_models", "warning"
+    if roi_enabled and not atlas_found:
+        return "env_no_atlas", "warning"
+    return "env_ready", "success"
 
 
 def should_autoscroll(yview: tuple[float, float], slack: float = AUTOSCROLL_SLACK) -> bool:
@@ -1113,9 +999,29 @@ def _window_scaling(window: tk.Misc) -> float:
     if ctk is None:
         return 1.0
     try:
-        return float(ctk.ScalingTracker.get_window_dpi_scaling(window))
+        return float(ctk.ScalingTracker.get_window_scaling(window))
     except Exception:
         return 1.0
+
+
+def fit_ui_scale(work_area: tuple[int, int, int, int], dpi_scaling: float) -> float:
+    """Return the extra UI scale (0.6 to 1.0) that fits the layout on a small screen."""
+
+    _left, _top, width, height = work_area
+    dpi = max(0.4, float(dpi_scaling))
+    return max(0.6, min(1.0, width / dpi / MIN_WORK_AREA[0], height / dpi / MIN_WORK_AREA[1]))
+
+
+def apply_ui_scale(window: tk.Misc) -> None:
+    """Scale the UI down when the DPI-scaled work area is too small for it."""
+
+    work_area = _windows_work_area(window)
+    if work_area is None:
+        return
+    scale = fit_ui_scale(work_area, ctk.ScalingTracker.get_window_dpi_scaling(window))
+    if scale != ctk.ScalingTracker.widget_scaling:
+        ctk.set_widget_scaling(scale)
+        ctk.set_window_scaling(scale)
 
 
 def apply_initial_window_geometry(window: tk.Misc) -> None:
@@ -1272,17 +1178,6 @@ def runtime_status_display(item: RuntimeAssetStatus, language: str = "en") -> tu
         message = item.message
     guidance = _RUNTIME_GUIDANCE_ZH.get(item.guidance, item.guidance)
     return message, guidance
-
-
-def stage_detail_display(detail: str, language: str = "en") -> str:
-    """Translate the GUI-owned prefix of a runtime stage detail, preserving filenames."""
-
-    if str(language).lower().startswith("zh"):
-        if detail.startswith("start "):
-            return "开始 " + detail[len("start ") :]
-        if detail.startswith("done "):
-            return "完成 " + detail[len("done ") :]
-    return detail
 
 
 def _dgn_status(model_root: Path | None) -> RuntimeAssetStatus:
@@ -1615,15 +1510,14 @@ def bind_button_keyboard(
     Spec section 7.5: tab order follows visual order and every action is
     keyboard-reachable. CTkButton keeps focus on its internal canvas and does
     not take focus by default, so that canvas is the widget that receives keys.
-    The focus ring follows the spec's 2px teal-500 rule (section 7.3); the ring
-    color resolves to the current theme's teal-500 at call time so a rebuilt
-    window tracks the active theme.
+    The 2px focus ring uses the current theme's focus color, resolved at call
+    time so a rebuilt window tracks the active theme.
     Returns the invoke handler so tests can call it directly; an unmapped
     window cannot receive generated key events.
     """
 
     if focus_color is None:
-        focus_color = TEAL_500
+        focus_color = FOCUS
 
     canvas = getattr(button, "_canvas", None)
     if canvas is None:
@@ -1632,8 +1526,6 @@ def bind_button_keyboard(
         canvas.configure(takefocus=1)
     except tk.TclError:
         return None
-
-    restore: dict[str, object] = {"width": None, "color": None}
 
     def _state(attribute: str, default: object) -> object:
         try:
@@ -1651,9 +1543,10 @@ def bind_button_keyboard(
         return "break"
 
     def focus_in(_event: object = None) -> None:
-        if restore["width"] is None:
-            restore["width"] = _state("border_width", 0)
-            restore["color"] = _state("border_color", focus_color)
+        if getattr(button, "_hemispec_resting_border", None) is None:
+            resting = (_state("border_width", 0), _state("border_color", focus_color))
+            setattr(button, "_hemispec_resting_border", resting)
+        setattr(button, "_hemispec_focused", True)
         try:
             button.configure(  # type: ignore[attr-defined]
                 border_width=ring_width, border_color=focus_color
@@ -1662,8 +1555,8 @@ def bind_button_keyboard(
             pass
 
     def focus_out(_event: object = None) -> None:
-        width = 0 if restore["width"] is None else restore["width"]
-        color = focus_color if restore["color"] is None else restore["color"]
+        width, color = getattr(button, "_hemispec_resting_border", None) or (0, focus_color)
+        setattr(button, "_hemispec_focused", False)
         try:
             button.configure(border_width=width, border_color=color)  # type: ignore[attr-defined]
         except (tk.TclError, AttributeError, ValueError):
@@ -1684,6 +1577,14 @@ def bind_button_keyboard(
     return invoke
 
 
+def set_resting_border(button: object, width: int, color: str) -> None:
+    """Change a button's border without overwriting a visible focus ring."""
+
+    setattr(button, "_hemispec_resting_border", (width, color))
+    if not getattr(button, "_hemispec_focused", False):
+        button.configure(border_width=width, border_color=color)  # type: ignore[attr-defined]
+
+
 class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ignore[misc]
     """Spec section 7.3 toggle: a Canvas capsule, never CTkSwitch.
 
@@ -1699,7 +1600,7 @@ class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ign
         self._hover = False
         self._focused = False
         self._toggle_canvas = tk.Canvas(
-            self, highlightthickness=0, bd=0, bg=PAPER_0, takefocus=1, cursor="hand2"
+            self, highlightthickness=0, bd=0, bg=PANEL, takefocus=1, cursor="hand2"
         )
         self._toggle_canvas.pack()
         self._toggle_canvas.bind("<Button-1>", lambda _event: self.toggle())
@@ -1798,11 +1699,11 @@ class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ign
 
         on = bool(self._variable.get())  # type: ignore[union-attr]
         if not self._enabled:
-            track, border, knob = PAPER_100, LINE_300, LINE_300
+            track, border, knob = (CONTROL, "", PANEL) if on else (PANEL, CONTROL, CONTROL)
         elif on:
-            track, border, knob = (TEAL_600 if self._hover else TEAL_500), "", PAPER_0
+            track, border, knob = (INK_HOVER if self._hover else INK), "", ON_INK
         else:
-            track, border, knob = PAPER_100, (INK_600 if self._hover else CONTROL_OFF), CONTROL_OFF
+            track, border, knob = FIELD, (INK if self._hover else CONTROL), CONTROL
 
         x0 = ring * scale
         y0 = (height - TOGGLE_TRACK_H * scale) / 2
@@ -1818,7 +1719,7 @@ class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ign
                 x1 + 1 * scale,
                 y1 + 1 * scale,
                 radius + 1 * scale,
-                TEAL_200,
+                FOCUS,
                 2 * scale,
             )
         self._stadium_fill(canvas, x0, y0, x1, y1, radius, track)
@@ -1841,278 +1742,14 @@ class ToggleCapsule(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ign
         )
 
 
-FLOW_HEIGHT = 104
-FLOW_MIN_WIDTH = 320
-
-
-class Stepper(ctk.CTkFrame if ctk is not None else tk.Frame):  # type: ignore[misc]
-    """Branching flow diagram of the five workflow stages, drawn on a Canvas.
-
-    L→R and R→L sit on two parallel branches that join at Merge, followed by
-    ROI and Summary. Node names, states, and the public methods are the same
-    as the earlier five-dot stepper; only the drawing differs.
-    """
-
-    def __init__(self, master: object, font_factory: Callable[..., object]) -> None:
-        super().__init__(master, fg_color="transparent")
-        self._font = font_factory
-        self._language = "en"
-        self._states = {node: "pending" for node in STEPPER_NODES}
-        self._sublabels: dict[str, str] = {}
-        self._stepper_canvas = tk.Canvas(self, highlightthickness=0, bd=0, bg=PAPER_0)
-        self._stepper_canvas.pack(fill="x", expand=True)
-        self._stepper_canvas.bind("<Configure>", lambda _event: self._redraw())
-        self._label_font = font_factory(13)
-        self._small_font = font_factory(11)
-        self._redraw()
-
-    def set_language(self, language: str) -> None:
-        self._language = "zh" if str(language).lower().startswith("zh") else "en"
-        self._redraw()
-
-    def set_states(self, states: dict[str, str], sublabels: dict[str, str] | None = None) -> None:
-        self._states.update(states)
-        if sublabels is not None:
-            self._sublabels = dict(sublabels)
-        self._redraw()
-
-    def reset(self, roi_enabled: bool) -> None:
-        self._states = {node: "pending" for node in STEPPER_NODES}
-        if not roi_enabled:
-            self._states["roi"] = "skipped"
-        self._sublabels = {}
-        self._redraw()
-
-    def node_state(self, node: str) -> str:
-        return self._states.get(node, "pending")
-
-    def _set_scaling(self, *args: object, **kwargs: object) -> None:
-        super()._set_scaling(*args, **kwargs)  # type: ignore[misc]
-        if hasattr(self, "_canvas"):
-            self._redraw()
-
-    @staticmethod
-    def _canvas_font(base: object, size: int, scale: float, weight: str = "normal") -> tuple[str, int, str]:
-        # Canvas text does not follow CTk widget scaling, so the pixel size is
-        # computed here (a negative Tk font size means pixels).
-        try:
-            family = str(base.cget("family"))  # type: ignore[attr-defined]
-        except (tk.TclError, AttributeError):
-            family = "TkDefaultFont"
-        return (family, -max(1, int(round(size * scale))), weight)
-
-    @staticmethod
-    def _round_rect(
-        canvas: tk.Canvas, x0: float, y0: float, x1: float, y1: float, radius: float, **options: object
-    ) -> None:
-        r = max(0.0, min(radius, (x1 - x0) / 2, (y1 - y0) / 2))
-        points = (
-            x0 + r, y0, x0 + r, y0, x1 - r, y0, x1 - r, y0, x1, y0,
-            x1, y0 + r, x1, y0 + r, x1, y1 - r, x1, y1 - r, x1, y1,
-            x1 - r, y1, x1 - r, y1, x0 + r, y1, x0 + r, y1, x0, y1,
-            x0, y1 - r, x0, y1 - r, x0, y0 + r, x0, y0 + r, x0, y0,
-        )
-        canvas.create_polygon(points, smooth=True, **options)
-
-    @staticmethod
-    def _check(canvas: tk.Canvas, cx: float, cy: float, scale: float) -> None:
-        canvas.create_line(
-            cx - 4.5 * scale,
-            cy,
-            cx - 1.5 * scale,
-            cy + 3 * scale,
-            cx + 4.5 * scale,
-            cy - 3.5 * scale,
-            fill=TEAL_600,
-            width=max(1.0, 1.8 * scale),
-            capstyle="round",
-            joinstyle="round",
-        )
-
-    @staticmethod
-    def _fraction(sublabel: str) -> float | None:
-        current, _sep, total = str(sublabel).partition("/")
-        try:
-            done, count = int(current), int(total)
-        except ValueError:
-            return None
-        if count <= 0:
-            return None
-        return max(0.0, min(1.0, done / count))
-
-    @staticmethod
-    def _node_style(state: str) -> tuple[str, str, float, bool, str, str, bool]:
-        # fill, outline, outline width, dashed, mark color, label color, bold label
-        if state == "active":
-            return TEAL_50, HIGHLIGHT, 2.0, False, TEAL_700, INK_900, True
-        if state == "done":
-            return PAPER_0, TEAL_500, 1.5, False, INK_500, INK_700, False
-        if state == "error":
-            return VERM_50, VERM_600, 2.0, False, VERM_700, VERM_700, False
-        if state == "skipped":
-            return PAPER_100, LINE_200, 1.5, True, INK_500, INK_500, False
-        return PAPER_0, LINE_400, 1.5, False, INK_500, INK_500, False
-
-    def _redraw(self) -> None:
-        scale = _widget_scaling(self)
-        canvas = self._stepper_canvas
-        height = int(round(FLOW_HEIGHT * scale))
-        try:
-            if int(canvas.cget("height") or 0) != height:
-                canvas.configure(height=height)
-            width = max(int(canvas.winfo_width()), int(round(FLOW_MIN_WIDTH * scale)))
-        except (tk.TclError, ValueError):
-            return
-        canvas.delete("all")
-
-        def px(value: float) -> float:
-            return value * scale
-
-        # Logical geometry. The reference drawing is 656 wide: two 210-wide
-        # branch nodes, then three 106-wide nodes; the nodes stretch with the
-        # canvas while the gaps (40 after the branches, 24 between the rest) stay.
-        logical = width / scale
-        flexible = max(1.0, logical - 40 - 40 - 24 - 24 - 2)
-        branch_w = flexible * 210 / 528
-        small_w = flexible * 106 / 528
-        bx0, bx1 = 40.0, 40.0 + branch_w
-        mx0 = bx1 + 40
-        mid = 52.0
-        boxes = {
-            "l_to_r": (bx0, 2.0, bx1, 42.0),
-            "r_to_l": (bx0, 62.0, bx1, 102.0),
-            "merge": (mx0, 32.0, mx0 + small_w, 72.0),
-            "roi": (mx0 + small_w + 24, 32.0, mx0 + 2 * small_w + 24, 72.0),
-            "summary": (mx0 + 2 * small_w + 48, 32.0, mx0 + 3 * small_w + 48, 72.0),
-        }
-        states = {node: self._states.get(node, "pending") for node in STEPPER_NODES}
-        started = any(state in ("active", "done", "error") for state in states.values())
-
-        def link(done: bool) -> dict[str, object]:
-            return {
-                "fill": TEAL_500 if done else LINE_400,
-                "width": max(1.0, px(2.0 if done else 1.5)),
-            }
-
-        for node, y in (("l_to_r", 22.0), ("r_to_l", 82.0)):
-            canvas.create_line(
-                px(8), px(mid), px(24), px(mid), px(24), px(y), px(bx0), px(y),
-                smooth="raw", **link(started),
-            )
-            canvas.create_line(
-                px(bx1), px(y), px(bx1 + 20), px(y), px(bx1 + 20), px(mid), px(mx0), px(mid),
-                smooth="raw", **link(states[node] == "done"),
-            )
-        canvas.create_line(
-            px(boxes["merge"][2]), px(mid), px(boxes["roi"][0]), px(mid),
-            **link(states["merge"] == "done"),
-        )
-        roi_passed = states["roi"] == "done" or (
-            states["roi"] == "skipped" and states["merge"] == "done"
-        )
-        canvas.create_line(
-            px(boxes["roi"][2]), px(mid), px(boxes["summary"][0]), px(mid), **link(roi_passed)
-        )
-        canvas.create_oval(
-            px(4), px(mid - 4), px(12), px(mid + 4),
-            fill=TEAL_500 if started else LINE_400, outline="",
-        )
-
-        label_font = self._canvas_font(self._label_font, 13, scale)
-        label_bold = self._canvas_font(self._label_font, 13, scale, "bold")
-        small = self._canvas_font(self._small_font, 11, scale)
-        for index, node in enumerate(STEPPER_NODES):
-            state = states[node]
-            x0, y0, x1, y1 = boxes[node]
-            fill, outline, line_width, dashed, mark_color, label_color, bold = self._node_style(state)
-            options: dict[str, object] = {
-                "fill": fill,
-                "outline": outline,
-                "width": max(1.0, px(line_width)),
-            }
-            if dashed:
-                options["dash"] = (max(2, int(round(px(4)))), max(2, int(round(px(3)))))
-            self._round_rect(canvas, px(x0), px(y0), px(x1), px(y1), px(8), **options)
-
-            mark = str(index + 1)
-            if state == "error":
-                mark = "!"
-            elif state == "skipped":
-                mark = "–"
-            sublabel = ""
-            if state == "skipped":
-                sublabel = translate("stepper_skipped", self._language)
-            elif state == "active":
-                sublabel = self._sublabels.get(node, "")
-            branch = node in ("l_to_r", "r_to_l")
-            center_y = (y0 + y1) / 2
-            label_y = center_y - 8 if sublabel else center_y
-            done = state == "done"
-
-            # Build the mark + label group at x=0, measure it, then move it into
-            # place: left-aligned in the branch nodes, centered in the others.
-            placed: list[tuple[int, float]] = []
-            cursor = 0.0
-            if done and not branch:
-                cursor = 17.0
-            elif branch or small_w >= 84:
-                mark_id = canvas.create_text(
-                    0, px(label_y), text=mark, fill=mark_color, font=small, anchor="w"
-                )
-                box = canvas.bbox(mark_id)
-                placed.append((mark_id, 0.0))
-                cursor = (box[2] - box[0]) / scale + 7
-            label_id = canvas.create_text(
-                0,
-                px(label_y),
-                text=translate(f"stepper_{node}", self._language),
-                fill=label_color,
-                font=label_bold if bold else label_font,
-                anchor="w",
-            )
-            box = canvas.bbox(label_id)
-            placed.append((label_id, cursor))
-            group_w = cursor + (box[2] - box[0]) / scale
-            origin = x0 + 12 if branch else x0 + max(4.0, (x1 - x0 - group_w) / 2)
-            for item_id, offset in placed:
-                canvas.move(item_id, px(origin + offset), 0)
-
-            if done:
-                self._check(canvas, px(x1 - 16 if branch else origin + 6), px(label_y), scale)
-            if sublabel:
-                canvas.create_text(
-                    px(origin + cursor if branch else (x0 + x1) / 2),
-                    px(center_y + 9),
-                    text=sublabel,
-                    fill=TEAL_700 if state == "active" else INK_500,
-                    font=small,
-                    anchor="w" if branch else "center",
-                )
-            fraction = self._fraction(sublabel) if branch and state == "active" else None
-            if fraction is not None:
-                bar_w = min(86.0, (x1 - x0) * 0.4)
-                bar_x0 = x1 - 12 - bar_w
-                bar_y = center_y + 9
-                bar_px = max(2.0, px(4))
-                canvas.create_line(
-                    px(bar_x0), px(bar_y), px(bar_x0 + bar_w), px(bar_y),
-                    fill=LINE_200, width=bar_px, capstyle="round",
-                )
-                if fraction > 0:
-                    canvas.create_line(
-                        px(bar_x0), px(bar_y), px(bar_x0 + bar_w * fraction), px(bar_y),
-                        fill=TEAL_500, width=bar_px, capstyle="round",
-                    )
-
-
 class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
     """HemiSpec desktop workbench.
 
-    A fixed-width configuration panel on the left collects the input/output
-    contract and the optional analyses; the workspace on the right holds the
-    environment strip, the run card with its flow diagram, and the Log /
-    Equivalent CLI tabs. All worker output reaches Tk through a queue polled
-    on the main thread.
+    Settings sit in a fixed column on the left. The run area on the right shows
+    one headline, the progress of the current step, a rail with every step, and
+    a coronal section that is stained as scans finish. The log and the
+    equivalent CLI command open in a drawer below it. All worker output reaches
+    Tk through a queue polled on the main thread.
     """
 
     def __init__(self) -> None:
@@ -2121,90 +1758,674 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
         apply_theme_globals(DEFAULT_THEME)
 
         self.title(f"{APP_TITLE} — {APP_SUBTITLE}")
-        self.configure(fg_color=PAPER_50)
+        self.configure(fg_color=STAGE)
+        apply_ui_scale(self)
         apply_initial_window_geometry(self)
         _apply_window_icon(self)
 
         self._available_fonts = self._detect_available_fonts()
-        self._font_specs: list[tuple[object, int, str, bool]] = []
+        self._font_specs: list[tuple[object, bool, bool]] = []
         self.is_running = False
         self.cancel_event = threading.Event()
         self.last_out_dir: Path | None = None
         self.vars: dict[str, object] = {}
         self.language_var = ctk.StringVar(value=default_ui_language())
         self.theme_var = ctk.StringVar(value=DEFAULT_THEME)
-        self.status_var = ctk.StringVar(value="Ready")
-        self.runtime_mode_var = ctk.StringVar(value="checking")
-        self.summary_var = ctk.StringVar(value="Primary output: voxel-wise ANS/RNS maps")
-        self.stage_var = ctk.StringVar(value="Idle")
-        self._status_refresh_after_id: str | None = None
-        self._status_key = "status_ready"
-        self._status_args: dict[str, object] = {}
-        self._summary_key = "summary_default"
-        self._summary_args: dict[str, object] = {}
-        self._stage_key = "stage_idle"
-        self._stage_detail = ""
         self._i18n_labels: list[tuple[object, str]] = []
         self._language_refreshers: list[Callable[[], None]] = []
         self._language_buttons: dict[str, object] = {}
         self._events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._poll_after_id: str | None = None
-        self._configure_bound = False
         self._close_when_done = False
         self._closing = False
         self._header_image: object | None = None
 
-        # Phase 3 live feedback: debounced match count, run clock/status line,
-        # copy-button feedback, and log autoscroll state.
-        self._match_after_id: str | None = None
-        self._run_started_at: float | None = None
+        # Run state. The headline, progress line, rail and section are all drawn
+        # from these fields by _refresh_run_view.
+        self._phase = "idle"  # idle, running, done, stopped, failed
         self._run_stage: str | None = None
-        self._run_current: int | None = None
-        self._run_total: int | None = None
-        self._run_fraction: float | None = None
+        self._run_steps: tuple[str, ...] = RUN_STEPS
+        self._run_seen: set[str] = set()
+        self._run_counts: dict[str, tuple[int, int]] = {}
+        self._run_file = ""
+        self._run_total = 0
+        self._run_error = ""
+        self._run_result_dir: Path | None = None
+        self._run_started_at: float | None = None
+        self._run_clock = 0.0
+        self._loading_models = False
+
+        self._match_count: int | None = None
+        self._match_after_id: str | None = None
+        self._status_refresh_after_id: str | None = None
         self._elapsed_after_id: str | None = None
         self._copy_after_id: str | None = None
-        self._copy_feedback_button: object | None = None
-        self._status_line_key: str | None = None
-        self._status_line_color = INK_700
-        self._progress_indeterminate = False
+        self._copy_feedback: tuple[object, str] | None = None
         self._log_bold_font: object | None = None
+        self._active_drawer: str | None = None
+        self._atlas_open = False
+        self._counted_glob = ""
+        self._run_disabled: set[str] = set()
 
         self._build_state()
         self._build_layout()
         self._sync_roi_state()
-        self._set_status("status_ready")
-        self._set_summary("summary_default")
-        self._set_stage("stage_idle")
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.bind_all("<FocusIn>", self._reveal_focused, add="+")
         self._poll_after_id = self.after(80, self._poll_events)
 
+    # ------------------------------------------------------------------ fonts
+    def _font(self, size: int, weight: str = "normal", mono: bool = False, display: bool = False) -> object:
+        font = ctk.CTkFont(family=self._family(mono, display), size=size, weight=weight)
+        self._font_specs.append((font, mono, display))
+        return font
+
+    def _family(self, mono: bool = False, display: bool = False) -> str:
+        return gui_font_families(str(self.language_var.get()), mono, self._available_fonts, display)
+
+    def _retune_fonts(self) -> None:
+        for font, mono, display in self._font_specs:
+            try:
+                font.configure(family=self._family(mono, display))  # type: ignore[attr-defined]
+            except (tk.TclError, AttributeError, ValueError):
+                continue
+
+    def _canvas_font(self, size: int, weight: str = "normal", digits: bool = False) -> tuple[str, int, str]:
+        # Canvas text does not follow CTk widget scaling, so the pixel size is
+        # computed here (a negative Tk font size means pixels). Large counts use
+        # the display face in both languages.
+        if digits:
+            family = _first_available_family(_DISPLAY_FAMILIES, self._available_fonts)
+        else:
+            family = self._family()
+        return (family, -max(1, int(round(size * _widget_scaling(self)))), weight)
+
+    # ------------------------------------------------------------------- i18n
+    def _set_language(self, language: str) -> None:
+        language = "zh" if str(language).lower().startswith("zh") else "en"
+        previous = str(self.language_var.get())
+        self.language_var.set(language)
+        self._apply_language()
+        if previous != language:
+            self._log(
+                "[ui] Language set to "
+                f"{'Chinese' if language == 'zh' else 'English'} "
+                "(workflow logs, paths, and CLI commands remain English).\n"
+            )
+
+    def _apply_language(self) -> None:
+        self._retune_fonts()
+        for widget, key in list(self._i18n_labels):
+            try:
+                widget.configure(text=self._t(key))  # type: ignore[attr-defined]
+            except (tk.TclError, AttributeError, ValueError):
+                continue
+        for refresh in list(self._language_refreshers):
+            try:
+                refresh()
+            except (tk.TclError, AttributeError, ValueError):
+                continue
+        self._refresh_match_count()
+        self._refresh_language_buttons()
+        self._refresh_action_buttons()
+        self._refresh_drawer_buttons()
+        self._refresh_atlas_summary()
+        self._refresh_runtime_status()
+        self._refresh_run_view()
+
+    def _refresh_language_buttons(self) -> None:
+        for code, button in self._language_buttons.items():
+            active = code == str(self.language_var.get())
+            button.configure(  # type: ignore[attr-defined]
+                fg_color=INK if active else "transparent",
+                hover_color=INK_HOVER if active else HOVER,
+                text_color=ON_INK if active else INK,
+            )
+
+    # --------------------------------------------------------------- theming
+    def apply_theme(self, theme_id: str) -> bool:
+        """Switch to ``THEMES[theme_id]`` and rebuild the window content.
+
+        Refused (returns ``False``, no change) while a run is in progress. The
+        settings, language, run state, open drawer and log text survive.
+        """
+
+        if theme_id not in THEMES or self.is_running:
+            return False
+        if theme_id == str(self.theme_var.get()):
+            return True
+
+        self._cancel_rebuild_after_jobs()
+        log_text = self.log_box.get("1.0", "end-1c")
+        log_scroll = self.log_box.yview()
+        drawer = self._active_drawer
+
+        self.theme_var.set(theme_id)
+        apply_theme_globals(theme_id)
+        self.configure(fg_color=STAGE)
+        self._main_frame.destroy()
+        self._drop_orphan_timers()
+        self._i18n_labels = []
+        self._language_refreshers = []
+        self._language_buttons = {}
+        self._font_specs = []
+        self._build_layout()
+
+        # The rebuilt log box starts with the welcome line; replace it with the
+        # captured text and re-apply the per-line tags.
+        self._clear_log()
+        self._log(log_text)
+        self._select_drawer(drawer)
+        self.log_box.yview_moveto(log_scroll[0])
+        self._sync_roi_state()
+        self._apply_language()
+        return True
+
+    def _toggle_theme(self) -> None:
+        self.apply_theme("dark" if str(self.theme_var.get()) == "light" else "light")
+
+    def _refresh_theme_button(self) -> None:
+        # The button names the theme it switches to.
+        other = THEMES["dark" if str(self.theme_var.get()) == "light" else "light"]
+        glyph = "☾" if other.appearance == "dark" else "☀"
+        name = other.name_zh if str(self.language_var.get()) == "zh" else other.name_en
+        self.theme_button.configure(text=f"{glyph} {name}", state="disabled" if self.is_running else "normal")
+
+    # --------------------------------------------------------------- layout
+    def _build_layout(self) -> None:
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+        main = ctk.CTkFrame(self, corner_radius=0, fg_color=STAGE)
+        self._main_frame = main
+        main.grid(row=0, column=0, sticky="nsew")
+        main.grid_columnconfigure(1, weight=1)
+        main.grid_rowconfigure(0, weight=1)
+        self._build_panel(main)
+        self._build_stage(main)
+        self._refresh_language_buttons()
+        self._refresh_theme_button()
+        self._refresh_action_buttons()
+        self._refresh_run_view()
+
+    def _build_panel(self, main: object) -> None:
+        panel = ctk.CTkFrame(main, width=PANEL_WIDTH, corner_radius=0, fg_color=PANEL)
+        panel.grid(row=0, column=0, sticky="ns")
+        panel.grid_propagate(False)
+        panel.grid_columnconfigure(0, weight=1)
+        panel.grid_rowconfigure(1, weight=1)
+        self._panel = panel
+        self._lockable: list[object] = []
+        self._toggles: list[ToggleCapsule] = []
+
+        self._build_brand_row(panel)
+
+        scroll = ctk.CTkScrollableFrame(
+            panel,
+            corner_radius=0,
+            fg_color=PANEL,
+            width=PANEL_WIDTH - 24,
+            height=100,
+            scrollbar_fg_color=PANEL,
+            scrollbar_button_color=PANEL,
+            scrollbar_button_hover_color=CONTROL,
+        )
+        _speed_up_scroll(scroll)
+        scroll.grid(row=1, column=0, sticky="nsew")
+        scroll.grid_columnconfigure(0, weight=1)
+        self._panel_scroll = scroll
+        scroll.bind("<Configure>", self._sync_scrollbar, add="+")
+        scroll._parent_canvas.bind("<Configure>", self._sync_scrollbar, add="+")
+
+        self._build_path_sections(scroll)
+        self._build_options_section(scroll)
+        self._build_environment_section(scroll)
+        self._build_panel_footer(panel)
+
+    def _build_brand_row(self, panel: object) -> None:
+        row = ctk.CTkFrame(panel, fg_color="transparent")
+        row.grid(row=0, column=0, padx=(PANEL_PAD_X, 16), pady=(18, 14), sticky="ew")
+        row.grid_columnconfigure(1, weight=1)
+        self._header_image = self._load_header_image()
+        ctk.CTkLabel(
+            row,
+            text="" if self._header_image is not None else "H",
+            image=self._header_image,
+            width=34,
+            height=34,
+            text_color=INK,
+            font=self._font(18, "bold"),
+        ).grid(row=0, column=0, padx=(0, 8))
+        ctk.CTkLabel(
+            row, text=APP_TITLE, anchor="w", text_color=INK, font=self._font(20, display=True)
+        ).grid(row=0, column=1, sticky="w")
+        for column, (code, text) in enumerate((("zh", "中文"), ("en", "EN")), start=2):
+            button = self._quiet_button(row, None, lambda value=code: self._set_language(value), width=40)
+            button.configure(text=text)
+            button.grid(row=0, column=column, padx=(0, 2))
+            self._language_buttons[code] = button
+        self.theme_button = self._quiet_button(row, None, self._toggle_theme, width=48)
+        self.theme_button.grid(row=0, column=4, padx=(6, 0))
+        self._language_refreshers.append(self._refresh_theme_button)
+
+    def _section_title(self, parent: object, row: int, key: str, top: int) -> object:
+        head = ctk.CTkFrame(parent, fg_color="transparent")
+        head.grid(row=row, column=0, padx=(PANEL_PAD_X, 12), pady=(top, 6), sticky="ew")
+        head.grid_columnconfigure(1, weight=1)
+        self._label(head, key, height=22, text_color=INK, font=self._font(16, "bold")).grid(
+            row=0, column=0, sticky="w"
+        )
+        return head
+
+    def _hint(self, parent: object, key: str, wraplength: int = PANEL_TEXT_WIDTH) -> object:
+        return self._label(
+            parent, key, wraplength=wraplength, justify="left", anchor="w", text_color=INK_SOFT, font=self._font(14)
+        )
+
+    def _build_path_sections(self, scroll: object) -> None:
+        head = self._section_title(scroll, 0, "input_title", 4)
+        self.match_count_label = ctk.CTkLabel(head, text="", height=22, anchor="e", font=self._font(14))
+        self.match_count_label.grid(row=0, column=1, sticky="e")
+        self.input_entry, self.input_browse_button = self._path_row(
+            scroll, 1, "input_glob", self._browse_input_file
+        )
+        self._hint(scroll, "input_hint").grid(row=2, column=0, padx=(PANEL_PAD_X, 12), pady=(6, 0), sticky="w")
+
+        head = self._section_title(scroll, 3, "output_title", 20)
+        self.open_button = self._quiet_button(head, "button_open_folder", self._open_output, width=48)
+        self.open_button.grid(row=0, column=1, sticky="e")
+        self.output_entry, self.output_browse_button = self._path_row(
+            scroll, 4, "out_dir", self._browse_output_dir
+        )
+        self._hint(scroll, "output_hint").grid(row=5, column=0, padx=(PANEL_PAD_X, 12), pady=(6, 0), sticky="w")
+        self._schedule_match_count()
+
+    def _path_row(
+        self, parent: object, row: int, var_key: str, browse: Callable[[], None], padx: object = (PANEL_PAD_X, 12)
+    ) -> tuple[object, object]:
+        frame = ctk.CTkFrame(parent, fg_color="transparent")
+        frame.grid(row=row, column=0, padx=padx, sticky="ew")
+        frame.grid_columnconfigure(0, weight=1)
+        entry = ctk.CTkEntry(
+            frame,
+            textvariable=self.vars[var_key],
+            height=36,
+            corner_radius=6,
+            border_width=1,
+            border_color=CONTROL,
+            fg_color=FIELD,
+            text_color=INK,
+            font=self._font(14),
+        )
+        entry.grid(row=0, column=0, padx=(0, 6), sticky="ew")
+        entry.bind("<KeyRelease>", lambda _event: self._on_config_changed())
+        entry.bind("<FocusIn>", lambda _event: entry.configure(border_color=FOCUS, border_width=2))
+
+        def leave(_event: object = None) -> None:
+            entry.configure(border_color=CONTROL, border_width=1)
+            show_end()
+
+        def show_end(*_args: object) -> None:
+            # The end of a path names the file, so keep that part visible.
+            inner = getattr(entry, "_entry", None)
+            try:
+                if inner is not None and self.focus_get() is not inner:
+                    inner.xview_moveto(1.0)
+            except (tk.TclError, KeyError):
+                pass
+
+        entry.bind("<FocusOut>", leave)
+        entry.bind("<Configure>", show_end, add="+")
+        button = self._quiet_button(frame, "button_browse", browse, width=68, height=36, outlined=True)
+        button.grid(row=0, column=1)
+        self._lockable += [entry, button]
+        return entry, button
+
+    def _build_options_section(self, scroll: object) -> None:
+        self._section_title(scroll, 6, "also_title", 20)
+        box = ctk.CTkFrame(scroll, fg_color="transparent")
+        box.grid(row=7, column=0, padx=(PANEL_PAD_X, 12), sticky="ew")
+        box.grid_columnconfigure(0, weight=1)
+
+        roi_text = self._toggle_row(box, 0, "switch_roi", "export_roi_table", self._roi_toggled)
+        self.atlas_label = ctk.CTkLabel(
+            roi_text, text="", anchor="w", justify="left", wraplength=PANEL_TEXT_WIDTH - 60, font=self._font(14)
+        )
+        self.atlas_label.grid(row=1, column=0, sticky="w")
+        self.atlas_button = self._quiet_button(roi_text, None, self._toggle_atlas_files, width=40)
+        self.atlas_button.configure(anchor="w", border_spacing=0, corner_radius=2)
+        self.atlas_button.grid(row=2, column=0, pady=(2, 0), sticky="w")
+
+        self.roi_reveal = ctk.CTkFrame(box, fg_color="transparent")
+        self.roi_reveal.grid(row=1, column=0, pady=(0, 10), sticky="ew")
+        self.roi_reveal.grid_columnconfigure(0, weight=1)
+        for row, (label_key, var_key, browse) in enumerate(
+            (
+                ("field_atlas", "roi_atlas", self._browse_atlas_file),
+                ("field_labels", "roi_label_table", self._browse_label_file),
+            )
+        ):
+            self._label(
+                self.roi_reveal, label_key, height=22, anchor="w", text_color=INK_SOFT, font=self._font(14)
+            ).grid(row=2 * row, column=0, pady=(4, 2), sticky="w")
+            self._path_row(self.roi_reveal, 2 * row + 1, var_key, browse, padx=0)
+
+        for row, (label_key, var_key, command, note_key) in enumerate(
+            (
+                ("switch_classifier", "run_classifier", self._sync_classifier_state, "note_classifier"),
+                ("switch_trt", "run_trt", self._on_config_changed, "note_trt"),
+                ("switch_keep", "keep_intermediate", self._on_config_changed, "note_keep"),
+            ),
+            start=2,
+        ):
+            text = self._toggle_row(box, row, label_key, var_key, command)
+            self._hint(text, note_key, PANEL_TEXT_WIDTH - 60).grid(row=1, column=0, sticky="w")
+
+    def _toggle_row(
+        self, parent: object, row: int, label_key: str, var_key: str, command: Callable[[], None]
+    ) -> object:
+        """One switch row; returns the text frame so the caller can add a note."""
+
+        frame = ctk.CTkFrame(parent, fg_color="transparent")
+        frame.grid(row=row, column=0, pady=(0, 10), sticky="ew")
+        frame.grid_columnconfigure(0, weight=1)
+        text = ctk.CTkFrame(frame, fg_color="transparent")
+        text.grid(row=0, column=0, sticky="w")
+        label = self._label(text, label_key, anchor="w", height=26, text_color=INK, font=self._font(15))
+        label.grid(row=0, column=0, sticky="w")
+        toggle = ToggleCapsule(frame, self.vars[var_key], command=command)
+        toggle.grid(row=0, column=1, padx=(10, 0), sticky="ne")
+        label.bind("<Button-1>", lambda _event: toggle.toggle())
+        label.configure(cursor="hand2")
+        self._toggles.append(toggle)
+        return text
+
+    def _build_environment_section(self, scroll: object) -> None:
+        head = self._section_title(scroll, 8, "env_title", 14)
+        self.mode_label = ctk.CTkLabel(head, text="", height=22, text_color=INK_SOFT, font=self._font(14))
+        self.mode_label.grid(row=0, column=1, sticky="e")
+        self.asset_frame = ctk.CTkFrame(scroll, fg_color="transparent")
+        self.asset_frame.grid(row=9, column=0, padx=(PANEL_PAD_X, 12), sticky="ew")
+        self.asset_frame.grid_columnconfigure(0, weight=1)
+        self._asset_fonts = (self._font(14), self._font(14, "bold"))
+        self.refresh_button = self._quiet_button(
+            scroll, "button_refresh", self._refresh_runtime_status, width=60, outlined=True
+        )
+        self.refresh_button.grid(row=10, column=0, padx=(PANEL_PAD_X, 12), pady=(8, 20), sticky="w")
+        self._env_head = head
+
+    def _build_panel_footer(self, panel: object) -> None:
+        ctk.CTkFrame(panel, height=1, corner_radius=0, fg_color=LINE).grid(row=2, column=0, sticky="ew")
+        footer = ctk.CTkFrame(panel, fg_color="transparent")
+        footer.grid(row=3, column=0, padx=(PANEL_PAD_X, 16), pady=(8, 18), sticky="ew")
+        footer.grid_columnconfigure(0, weight=1)
+        self.env_note = ctk.CTkLabel(
+            footer, text="", anchor="w", justify="left", wraplength=PANEL_WIDTH - 130, height=30, font=self._font(14)
+        )
+        self.env_note.grid(row=0, column=0, sticky="w")
+        self.env_button = self._quiet_button(footer, "env_details", self._show_environment, width=60)
+        self.env_button.grid(row=0, column=1, sticky="e")
+        self.run_button = ctk.CTkButton(
+            footer,
+            text=self._t("button_run"),
+            command=self._run_clicked,
+            width=100,
+            height=46,
+            corner_radius=6,
+            fg_color=INK,
+            hover_color=INK_HOVER,
+            text_color=ON_INK,
+            font=self._font(16, "bold"),
+        )
+        self.run_button.grid(row=1, column=0, pady=(6, 0), sticky="ew")
+        bind_button_keyboard(self.run_button)
+        self.stop_button = ctk.CTkButton(
+            footer,
+            text=self._t("button_stop"),
+            command=self._stop_clicked,
+            width=92,
+            height=46,
+            corner_radius=6,
+            state="disabled",
+            fg_color="transparent",
+            hover_color=HOVER,
+            border_width=2,
+            border_color=CONTROL,
+            text_color=DANGER_FG,
+            text_color_disabled=INK_SOFT,
+            font=self._font(16, "bold"),
+        )
+        self.stop_button.grid(row=1, column=1, padx=(8, 0), pady=(6, 0))
+        bind_button_keyboard(self.stop_button)
+
+    def _build_stage(self, main: object) -> None:
+        stage = ctk.CTkFrame(main, corner_radius=0, fg_color=STAGE)
+        stage.grid(row=0, column=1, sticky="nsew")
+        stage.grid_columnconfigure(0, weight=1)
+        stage.grid_propagate(False)
+        self._stage = stage
+        pad = (STAGE_PAD_X, STAGE_PAD_X)
+
+        self.headline_label = ctk.CTkLabel(
+            stage, text="", anchor="w", justify="left", height=38, text_color=INK, font=self._font(28, display=True)
+        )
+        self.headline_label.grid(row=0, column=0, padx=pad, pady=(20, 0), sticky="ew")
+        self.progress_label = ctk.CTkLabel(
+            stage, text="", anchor="w", justify="left", height=24, text_color=INK, font=self._font(16)
+        )
+        self.progress_label.grid(row=1, column=0, padx=pad, pady=(2, 0), sticky="ew")
+        self.detail_label = ctk.CTkLabel(
+            stage, text="", anchor="w", justify="left", height=22, text_color=INK_SOFT, font=self._font(14)
+        )
+        self.detail_label.grid(row=2, column=0, padx=pad, sticky="ew")
+
+        stage.bind("<Configure>", self._stage_resized, add="+")
+
+        def scaling() -> float:
+            return _widget_scaling(self)
+
+        self.rail = StepRail(stage, _stage_colors, self._canvas_font, scaling)
+        self.rail.grid(row=3, column=0, padx=self._physical(STAGE_PAD_X), pady=self._physical(10), sticky="ew")
+        # The rail moves whenever the text above it wraps to another line.
+        self.rail.bind("<Configure>", lambda _event: self._share_stage_height(), add="+")
+        self.section = SectionView(
+            stage, gui_icon_path(SECTION_CELLS_FILE), _stage_colors, self._canvas_font, scaling
+        )
+        self.section.grid(row=4, column=0, padx=self._physical(STAGE_PAD_X), sticky="nsew")
+        self._build_drawer(stage)
+
+        bar = ctk.CTkFrame(stage, fg_color="transparent")
+        bar.grid(row=6, column=0, padx=(STAGE_PAD_X - 10, STAGE_PAD_X), pady=(8, 16), sticky="ew")
+        bar.grid_columnconfigure(2, weight=1)
+        self._drawer_buttons: dict[str, object] = {}
+        for column, name in enumerate(("log", "cli")):
+            button = self._quiet_button(bar, None, lambda value=name: self._toggle_drawer(value), width=60, height=34)
+            button.grid(row=0, column=column, padx=(0, 6), sticky="w")
+            self._drawer_buttons[name] = button
+        self.results_button = self._quiet_button(
+            bar, "button_open", self._open_results, width=120, height=38, outlined=True
+        )
+        self.results_button.grid(row=0, column=3, sticky="e")
+        self._select_drawer(None)
+
+    def _stage_resized(self, event: object) -> None:
+        room = int(getattr(event, "width", 0) / _widget_scaling(self)) - 2 * STAGE_PAD_X
+        for label in (self.headline_label, self.progress_label, self.detail_label):
+            label.configure(wraplength=max(200, room))
+        # Plain Tk canvases do not follow a DPI change by themselves.
+        self.rail.grid_configure(padx=self._physical(STAGE_PAD_X), pady=self._physical(10))
+        self.section.grid_configure(padx=self._physical(STAGE_PAD_X))
+        self._share_stage_height()
+
+    def _physical(self, value: int) -> int:
+        # Plain Tk widgets take physical pixels; CTk widgets scale by themselves.
+        return int(round(value * _widget_scaling(self)))
+
+    def _build_drawer(self, stage: object) -> None:
+        # Both text boxes stay alive; the drawer only swaps which one is shown.
+        drawer = ctk.CTkFrame(stage, corner_radius=0, fg_color="transparent")
+        drawer.grid_columnconfigure(0, weight=1)
+        drawer.grid_rowconfigure(0, weight=1)
+        self._drawer = drawer
+        self._drawer_pages: dict[str, object] = {}
+        for name in ("log", "cli"):
+            page = ctk.CTkFrame(drawer, corner_radius=0, fg_color="transparent")
+            page.grid(row=0, column=0, sticky="nsew")
+            page.grid_columnconfigure(0, weight=1)
+            page.grid_rowconfigure(1, weight=1)
+            box = ctk.CTkTextbox(
+                page,
+                height=60,
+                wrap="word",
+                corner_radius=6,
+                border_width=1,
+                border_color=LINE,
+                fg_color=LOG_BG,
+                text_color=INK,
+                scrollbar_button_color=CONTROL,
+                scrollbar_button_hover_color=INK_SOFT,
+                font=self._font(14, mono=True),
+            )
+            box.grid(row=1, column=0, sticky="nsew")
+            tools = ctk.CTkFrame(page, corner_radius=0, fg_color="transparent")
+            tools.grid(row=0, column=0, pady=(0, 4), sticky="e")
+            self._drawer_pages[name] = page
+            if name == "log":
+                self.log_box = box
+                self.log_copy_button = self._quiet_button(tools, "button_copy_log", self._copy_log, width=70)
+                self.log_copy_button.grid(row=0, column=0, padx=(0, 6))
+                self.clear_button = self._quiet_button(tools, "button_clear", self._clear_log, width=70)
+                self.clear_button.grid(row=0, column=1)
+            else:
+                self.cli_box = box
+                self.copy_button = self._quiet_button(tools, "button_copy", self._copy_cli, width=90)
+                self.copy_button.grid(row=0, column=0)
+        self._configure_log_tags()
+        self._log("Ready. Configure inputs and click Run.\n")
+        self._refresh_cli_box()
+
+    def _select_drawer(self, name: str | None) -> None:
+        self._active_drawer = name if name in self._drawer_pages else None
+        if self._active_drawer is None:
+            self._drawer.grid_remove()
+        else:
+            self._drawer.grid(row=5, column=0, padx=(STAGE_PAD_X, STAGE_PAD_X), pady=(6, 0), sticky="nsew")
+        for key, page in self._drawer_pages.items():
+            if key == self._active_drawer:
+                page.grid()  # type: ignore[attr-defined]
+            else:
+                page.grid_remove()  # type: ignore[attr-defined]
+        self._refresh_drawer_buttons()
+        self._share_stage_height()
+        if self._active_drawer == "log":
+            # The newest lines matter most, above all the error after a failure.
+            self.update_idletasks()
+            self.log_box.see("end")
+
+    def _share_stage_height(self) -> None:
+        """Split the run area between section and drawer.
+
+        A short window keeps only the two counts, so the drawer gets the rest.
+        """
+
+        stage = self._stage
+        if not hasattr(self, "_drawer_buttons"):
+            return
+        if self._active_drawer is None:
+            stage.grid_rowconfigure(4, weight=1, minsize=0, uniform="")
+            stage.grid_rowconfigure(5, weight=0, uniform="")
+            return
+        used = sum(stage.grid_bbox(0, row)[3] for row in (0, 1, 2, 3, 6))
+        section = (stage.winfo_height() - used) * 0.55
+        if section < self._physical(MIN_SECTION_HEIGHT):
+            stage.grid_rowconfigure(4, weight=0, minsize=self._physical(34), uniform="")
+            stage.grid_rowconfigure(5, weight=1, uniform="")
+        else:
+            stage.grid_rowconfigure(4, weight=11, minsize=0, uniform="body")
+            stage.grid_rowconfigure(5, weight=9, uniform="body")
+
+    def _toggle_drawer(self, name: str) -> None:
+        self._select_drawer(None if self._active_drawer == name else name)
+
+    def _refresh_drawer_buttons(self) -> None:
+        for name, button in self._drawer_buttons.items():
+            verb = "hide" if name == self._active_drawer else "show"
+            button.configure(text=self._t(f"{name}_{verb}"))  # type: ignore[attr-defined]
+
+    def _quiet_button(
+        self,
+        parent: object,
+        key: str | None,
+        command: Callable[[], None],
+        width: int = 80,
+        height: int = 30,
+        outlined: bool = False,
+    ) -> object:
+        """Secondary button: ink text, optional outline, hover fill, keyboard focus ring."""
+
+        button = ctk.CTkButton(
+            parent,
+            text=self._t(key) if key else "",
+            command=command,
+            width=width,
+            height=height,
+            corner_radius=6,
+            fg_color="transparent",
+            hover_color=HOVER,
+            border_width=1 if outlined else 0,
+            border_color=CONTROL,
+            text_color=INK,
+            text_color_disabled=INK_SOFT,
+            font=self._font(14, "bold"),
+        )
+        if key:
+            self._register_label(button, key)
+        bind_button_keyboard(button)
+        return button
+
+    def _sync_scrollbar(self, _event: object = None) -> None:
+        # Hide the scrollbar thumb while everything fits.
+        scroll = self._panel_scroll
+        try:
+            idle = tuple(scroll._parent_canvas.yview()) == (0.0, 1.0)
+            scroll._scrollbar.configure(button_color=PANEL if idle else CONTROL)
+        except (tk.TclError, AttributeError, ValueError):
+            pass
+
+    def _scroll_panel_to(self, widget: object, only_if_hidden: bool = False) -> None:
+        canvas = self._panel_scroll._parent_canvas
+        self.update_idletasks()
+        content = max(1, int(self._panel_scroll.winfo_height()))
+        view = int(canvas.winfo_height())
+        top = int(widget.winfo_rooty()) - int(self._panel_scroll.winfo_rooty())  # type: ignore[attr-defined]
+        bottom = top + int(widget.winfo_height())  # type: ignore[attr-defined]
+        first = int(canvas.canvasy(0))
+        if only_if_hidden and top >= first and bottom <= first + view:
+            return
+        margin = self._physical(16)
+        target = top - margin if not only_if_hidden or top < first else bottom - view + margin
+        canvas.yview_moveto(max(0, target) / content)
+
+    def _reveal_focused(self, event: object) -> None:
+        # Tabbing to a control below the fold scrolls the settings column to it.
+        widget = getattr(event, "widget", None)
+        if not isinstance(widget, tk.Misc) or self._closing:
+            return
+        try:
+            if str(widget).startswith(str(self._panel_scroll) + "."):
+                self._scroll_panel_to(widget, only_if_hidden=True)
+        except (tk.TclError, AttributeError):
+            return
+
+    def _show_environment(self) -> None:
+        self._scroll_panel_to(self._env_head)
+
+    # ------------------------------------------------------------------ state
     def _detect_available_fonts(self) -> set[str]:
         try:
             return set(tkfont.families(self))
         except (tk.TclError, AttributeError):
             return set()
 
-    def _font(self, size: int, weight: str = "normal", mono: bool = False) -> object:
-        font = ctk.CTkFont(
-            family=gui_font_families(str(self.language_var.get()), mono, self._available_fonts),
-            size=size,
-            weight=weight,
-        )
-        self._font_specs.append((font, size, weight, mono))
-        return font
-
-    def _retune_fonts(self) -> None:
-        language = str(self.language_var.get())
-        for font, _size, _weight, mono in self._font_specs:
-            try:
-                font.configure(  # type: ignore[attr-defined]
-                    family=gui_font_families(language, mono, self._available_fonts)
-                )
-            except (tk.TclError, AttributeError, ValueError):
-                continue
-
-    # ------------------------------------------------------------------ state
     def _build_state(self) -> None:
         self.vars = {
             "input_glob": ctk.StringVar(value=DEFAULT_INPUT_GLOB),
@@ -2220,7 +2441,6 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
             if key not in self.vars:
                 self.vars[key] = value
 
-    # ------------------------------------------------------------------ i18n
     def _t(self, key: str) -> str:
         return translate(key, str(self.language_var.get()))
 
@@ -2231,154 +2451,6 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
     def _label(self, parent: object, key: str, **kwargs: object) -> object:
         widget = ctk.CTkLabel(parent, text=self._t(key), **kwargs)
         return self._register_label(widget, key)
-
-    def _set_status(self, key: str, **kwargs: object) -> None:
-        self._status_key = key
-        self._status_args = dict(kwargs)
-        self.status_var.set(self._t(key).format(**kwargs))
-
-    def _set_summary(self, key: str, **kwargs: object) -> None:
-        self._summary_key = key
-        self._summary_args = dict(kwargs)
-        self.summary_var.set(self._t(key).format(**kwargs))
-
-    def _set_stage(self, key: str, detail: str = "") -> None:
-        self._stage_key = key
-        self._stage_detail = detail
-        label = self._t(key)
-        display_detail = stage_detail_display(detail, str(self.language_var.get()))
-        self.stage_var.set(f"{label} · {display_detail}" if display_detail else label)
-
-    def _set_language(self, language: str) -> None:
-        language = "zh" if str(language).lower().startswith("zh") else "en"
-        previous = str(self.language_var.get())
-        self.language_var.set(language)
-        self._apply_language()
-        if previous != language:
-            self._log(
-                "[ui] Language set to "
-                f"{'Chinese' if language == 'zh' else 'English'} "
-                "(workflow logs, paths, and CLI commands remain English).\n"
-            )
-
-    def _apply_language(self) -> None:
-        for widget in list(self._i18n_labels):
-            widget_obj, key = widget
-            try:
-                widget_obj.configure(text=self._t(key))  # type: ignore[attr-defined]
-            except (tk.TclError, AttributeError, ValueError):
-                continue
-        for refresh in list(self._language_refreshers):
-            try:
-                refresh()
-            except (tk.TclError, AttributeError, ValueError):
-                continue
-        self._set_status(self._status_key, **self._status_args)
-        self._set_summary(self._summary_key, **self._summary_args)
-        self._set_stage(self._stage_key, self._stage_detail)
-        self._refresh_status_line()
-        self._refresh_match_count()
-        self._set_open_output_primary(self._status_line_key == "status_done")
-        if hasattr(self, "stepper"):
-            self.stepper.set_language(str(self.language_var.get()))
-        self._refresh_language_buttons()
-        self._retune_fonts()
-        if hasattr(self, "asset_status_frame"):
-            self._refresh_runtime_status()
-
-    def _refresh_language_buttons(self) -> None:
-        for code, button in self._language_buttons.items():
-            active = code == str(self.language_var.get())
-            try:
-                button.configure(  # type: ignore[attr-defined]
-                    fg_color=TEAL_50 if active else PAPER_0,
-                    hover_color=TEAL_50 if active else PAPER_100,
-                    text_color=TEAL_700 if active else INK_600,
-                )
-            except (tk.TclError, AttributeError):
-                continue
-
-    # --------------------------------------------------------------- theming
-    def apply_theme(self, theme_id: str) -> bool:
-        """Switch to ``THEMES[theme_id]`` and rebuild the window content.
-
-        Refused (returns ``False``, no change) while a run is in progress. State
-        in ``self.vars``, the language, and the log text survive the rebuild; the
-        CLI box, environment status, layout mode, and stepper are re-rendered.
-        """
-
-        if theme_id not in THEMES:
-            return False
-        if self.is_running:
-            # Keep the picker in sync with the run state; it is disabled now and
-            # _refresh_action_buttons re-enables it when the run finishes.
-            self._refresh_theme_control()
-            return False
-        if theme_id == str(self.theme_var.get()):
-            return True
-
-        pending = self._cancel_rebuild_after_jobs()
-
-        # Log text and scroll position move to the rebuilt log box verbatim; the
-        # per-line tags are re-applied through the normal _log path.
-        log_text = ""
-        log_scroll = None
-        if hasattr(self, "log_box"):
-            try:
-                log_text = self.log_box.get("1.0", "end-1c")
-                log_scroll = self.log_box.yview()
-            except (tk.TclError, AttributeError):
-                log_text, log_scroll = "", None
-
-        self.theme_var.set(theme_id)
-        apply_theme_globals(theme_id)
-        self.configure(fg_color=PAPER_50)
-
-        main = getattr(self, "_main_frame", None)
-        if main is not None:
-            main.destroy()
-
-        self._i18n_labels = []
-        self._language_refreshers = []
-        self._font_specs = []
-        self._build_layout()
-        if self._header_image is not None:
-            try:
-                self._header_image.configure(size=(28, 28))
-            except (AttributeError, tk.TclError):
-                pass
-
-        # _build_log_card seeds the fresh box with the "Ready" welcome line;
-        # replace it with the captured content so nothing is duplicated.
-        if log_text:
-            self.log_box.configure(state="normal")
-            self.log_box.delete("1.0", "end")
-            for chunk in str(log_text).splitlines(keepends=True) or [str(log_text)]:
-                start = self.log_box.index("end-1c")
-                self.log_box.insert("end", chunk)
-                self.log_box.tag_add(classify_log_line(chunk), start, "end-1c")
-            self.log_box.configure(state="disabled")
-            if log_scroll is not None:
-                try:
-                    self.log_box.yview_moveto(log_scroll[0])
-                except (tk.TclError, AttributeError):
-                    pass
-
-        # Re-apply state that is not carried by widgets: language-dependent
-        # strings, derived widget states, and cached environment status.
-        self._sync_roi_state()
-        self._set_status(self._status_key, **self._status_args)
-        self._set_summary(self._summary_key, **self._summary_args)
-        self._set_stage(self._stage_key, self._stage_detail)
-        self._refresh_status_line()
-        self._refresh_runtime_status()
-        self._refresh_match_count()
-        self._refresh_action_buttons()
-        self._refresh_theme_control()
-        if pending:
-            self._schedule_match_count()
-        self._evaluate_layout()
-        return True
 
     def _cancel_rebuild_after_jobs(self) -> list[str]:
         """Cancel pending ``after()`` jobs that target the destroyed widgets."""
@@ -2399,474 +2471,18 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
                 setattr(self, attribute, None)
         return cancelled
 
-    # --------------------------------------------------------------- layout
-    def _build_layout(self) -> None:
-        # From 1060 logical width upward: a fixed-width configuration panel on
-        # the left and the run workspace on the right. Below it: one scrolling
-        # column. Every block is a child of ``body`` and is gridded into
-        # whichever container is active (Tk's grid -in accepts any container
-        # that descends from the widget's master), so switching modes never
-        # rebuilds a widget or its state.
-        self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(0, weight=1)
+    def _drop_orphan_timers(self) -> None:
+        """Cancel Tk timers whose Python command died with its widget.
 
-        main = ctk.CTkFrame(self, corner_radius=0, fg_color=PAPER_50)
-        self._main_frame = main
-        main.grid(row=0, column=0, sticky="nsew")
-        main.grid_columnconfigure(0, weight=1)
-        main.grid_rowconfigure(1, weight=1)
+        CTkTextbox re-arms a timer until it is destroyed but never cancels the
+        last one. Tk command names are recycled, so that timer could fire a new
+        widget's callback instead.
+        """
 
-        self._build_header(main)
-
-        body = ctk.CTkFrame(main, corner_radius=0, fg_color="transparent")
-        body.grid(row=1, column=0, sticky="nsew")
-        body.grid_rowconfigure(0, weight=1)
-        self._body = body
-
-        self._config_panel = ctk.CTkFrame(
-            body, corner_radius=0, fg_color=PAPER_0, width=CONFIG_PANEL_WIDTH
-        )
-        self._config_panel.grid_propagate(False)
-        self._config_panel.grid_columnconfigure(0, weight=1)
-        self._config_panel.grid_rowconfigure(0, weight=1)
-        ctk.CTkFrame(self._config_panel, width=1, corner_radius=0, fg_color=LINE_200).grid(
-            row=0, column=1, rowspan=2, sticky="ns"
-        )
-
-        self._left_scroll = ctk.CTkScrollableFrame(
-            self._config_panel,
-            corner_radius=0,
-            fg_color=PAPER_0,
-            width=CONFIG_PANEL_WIDTH - 40,
-            height=200,
-            scrollbar_fg_color=PAPER_0,
-            scrollbar_button_color=LINE_300,
-            scrollbar_button_hover_color=LINE_400,
-        )
-        _speed_up_scroll(self._left_scroll)
-        self._left_scroll.grid(row=0, column=0, sticky="nsew")
-        self._left_scroll.grid_columnconfigure(0, weight=1)
-
-        # The summary line is pinned under the configuration panel (or under the
-        # single column). It is raised above the blocks further down so content
-        # scrolled out of the panel cannot draw over it.
-        self._summary_bar = ctk.CTkFrame(body, corner_radius=0, fg_color=PAPER_0)
-        self._summary_bar.grid_columnconfigure(0, weight=1)
-        ctk.CTkFrame(self._summary_bar, height=1, corner_radius=0, fg_color=LINE_200).grid(
-            row=0, column=0, sticky="ew"
-        )
-        ctk.CTkLabel(
-            self._summary_bar,
-            textvariable=self.summary_var,
-            anchor="w",
-            height=20,
-            text_color=INK_500,
-            font=self._font(12),
-        ).grid(row=1, column=0, padx=PANEL_PAD_X, pady=7, sticky="ew")
-
-        self._right_column = ctk.CTkFrame(body, corner_radius=0, fg_color="transparent")
-        self._right_column.grid_columnconfigure(0, weight=1)
-        self._right_column.grid_rowconfigure(2, weight=1)
-
-        self._single_scroll = ctk.CTkScrollableFrame(
-            body,
-            corner_radius=0,
-            fg_color=PAPER_50,
-            width=400,
-            height=200,
-            scrollbar_fg_color=PAPER_50,
-            scrollbar_button_color=LINE_300,
-            scrollbar_button_hover_color=LINE_400,
-        )
-        _speed_up_scroll(self._single_scroll)
-        self._single_scroll.grid_columnconfigure(0, weight=1)
-
-        for scroll in (self._left_scroll, self._single_scroll):
-            scroll.bind("<Configure>", self._sync_scrollbars, add="+")
-            scroll._parent_canvas.bind("<Configure>", self._sync_scrollbars, add="+")
-
-        self._tabs_panel = self._build_tabs_panel(body)
-        self._cards = {
-            "input_output": self._build_input_output_card(body, 0),
-            "optional": self._build_optional_card(body, 1),
-            "cli": self._build_cli_card(self._tab_pages, 0),
-            "environment": self._build_environment_card(body, 0),
-            "run": self._build_run_card(body, 1),
-            "log": self._build_log_card(self._tab_pages, 0),
-        }
-        self._select_tab("log")
-        self._summary_bar.lift()
-        self._layout_mode = ""
-        self._layout_after_id: str | None = None
-        self._apply_layout_mode("two")
-        if not self._configure_bound:
-            self.bind("<Configure>", self._on_window_configure, add="+")
-            self.bind_all("<MouseWheel>", self._on_mousewheel, add="+")
-            self._configure_bound = True
-
-    def _on_window_configure(self, event: object) -> None:
-        # Re-evaluate the layout on <Configure> with a 150ms debounce.
-        if getattr(event, "widget", None) is not self:
-            return
-        if self._layout_after_id is not None:
-            try:
-                self.after_cancel(self._layout_after_id)
-            except tk.TclError:
-                pass
-        self._layout_after_id = self.after(RESPONSIVE_DEBOUNCE_MS, self._evaluate_layout)
-
-    def _evaluate_layout(self) -> None:
-        self._layout_after_id = None
-        try:
-            physical_width = int(self.winfo_width())
-        except tk.TclError:
-            return
-        scale = _window_scaling(self)
-        logical_width = physical_width / scale if scale else physical_width
-        self._apply_layout_mode(
-            "single" if logical_width < RESPONSIVE_BREAKPOINT else "two"
-        )
-
-    def _apply_layout_mode(self, mode: str) -> None:
-        if getattr(self, "_layout_mode", None) == mode:
-            return
-        self._layout_mode = mode
-        body = self._body
-        cards = self._cards
-        single = mode == "single"
-
-        # The two configuration blocks are flat sections inside the panel and
-        # bordered cards in the single column.
-        for name in ("input_output", "optional"):
-            cards[name].configure(
-                corner_radius=10 if single else 0, border_width=1 if single else 0
-            )
-        for inner in self._section_inners:
-            inner.grid_configure(padx=18 if single else 0, pady=(1, 5) if single else 0)
-        if single:
-            self._optional_rule.grid_remove()
-        else:
-            self._optional_rule.grid()
-
-        side = (PANEL_PAD_X, 8)
-        if single:
-            body.grid_columnconfigure(0, weight=1, minsize=0)
-            body.grid_columnconfigure(1, weight=0, minsize=0)
-            self._config_panel.grid_remove()
-            self._right_column.grid_remove()
-            self._show_container(
-                self._single_scroll, row=0, column=0, columnspan=2, sticky="nsew"
-            )
-            self._summary_bar.grid(in_=body, row=1, column=0, columnspan=2, sticky="ew")
-            order = ("input_output", "optional", "environment", "run")
-            for row, name in enumerate(order):
-                self._place_block(
-                    cards[name],
-                    self._single_scroll,
-                    row,
-                    padx=side,
-                    pady=(14 if row == 0 else 0, BLOCK_GAP),
-                )
-            self._place_block(self._tabs_panel, self._single_scroll, 4, padx=side, pady=(0, 20))
-        else:
-            body.grid_columnconfigure(0, weight=0, minsize=0)
-            body.grid_columnconfigure(1, weight=1, minsize=0)
-            self._hide_container(self._single_scroll)
-            self._config_panel.grid(row=0, column=0, sticky="nsew")
-            self._right_column.grid(
-                row=0, column=1, padx=PANEL_PAD_X, pady=(14, 20), sticky="nsew"
-            )
-            self._summary_bar.grid(
-                in_=self._config_panel, row=1, column=0, columnspan=1, sticky="ew"
-            )
-            self._place_block(cards["input_output"], self._left_scroll, 0, padx=side)
-            self._place_block(cards["optional"], self._left_scroll, 1, padx=side)
-            self._place_block(cards["environment"], self._right_column, 0, pady=(0, BLOCK_GAP))
-            self._place_block(cards["run"], self._right_column, 1, pady=(0, BLOCK_GAP))
-            self._place_block(self._tabs_panel, self._right_column, 2, expand=True)
-        self._sync_scrollbars()
-
-    @staticmethod
-    def _grid_target(container: object) -> object:
-        # CTkScrollableFrame embeds itself in a canvas and forwards grid() to its
-        # private parent frame; grid_remove is not forwarded, so hide that frame.
-        return getattr(container, "_parent_frame", container)
-
-    @classmethod
-    def _show_container(cls, container: object, **grid_kwargs: object) -> None:
-        cls._grid_target(container).grid(**grid_kwargs)  # type: ignore[attr-defined]
-
-    @classmethod
-    def _hide_container(cls, container: object) -> None:
-        cls._grid_target(container).grid_remove()  # type: ignore[attr-defined]
-
-    @staticmethod
-    def _place_block(
-        block: object,
-        container: object,
-        row: int,
-        *,
-        padx: object = 0,
-        pady: object = 0,
-        expand: bool = False,
-    ) -> None:
-        # ``container`` is the grid master itself. For a CTkScrollableFrame that
-        # is the inner scrolling frame, which is what makes the block scroll.
-        block.grid(  # type: ignore[attr-defined]
-            in_=container,
-            row=row,
-            column=0,
-            padx=padx,
-            pady=pady,
-            sticky="nsew" if expand else "ew",
-        )
-
-    def _sync_scrollbars(self, _event: object = None) -> None:
-        # Hide the scrollbar thumb while everything fits.
-        for name, rest in (("_left_scroll", PAPER_0), ("_single_scroll", PAPER_50)):
-            scroll = getattr(self, name, None)
-            canvas = getattr(scroll, "_parent_canvas", None)
-            bar = getattr(scroll, "_scrollbar", None)
-            if canvas is None or bar is None:
-                continue
-            try:
-                idle = tuple(canvas.yview()) == (0.0, 1.0)
-                bar.configure(
-                    button_color=rest if idle else LINE_300,
-                    button_hover_color=rest if idle else LINE_400,
-                )
-            except (tk.TclError, AttributeError, ValueError):
-                continue
-
-    def _on_mousewheel(self, event: object) -> None:
-        # The blocks are children of ``body`` (see _build_layout), so the scroll
-        # frames' own wheel handler does not recognise them as content. Scroll
-        # the container under the pointer here instead.
-        mode = getattr(self, "_layout_mode", "")
-        scroll = getattr(self, "_single_scroll" if mode == "single" else "_left_scroll", None)
-        canvas = getattr(scroll, "_parent_canvas", None)
-        widget = getattr(event, "widget", None)
-        if canvas is None or widget is None or isinstance(widget, (str, tk.Text)):
-            return
-        try:
-            if widget.winfo_toplevel() is not self or not canvas.winfo_ismapped():
-                return
-            if tuple(canvas.yview()) == (0.0, 1.0):
-                return
-            parent = widget
-            while parent is not None:
-                if parent is canvas:
-                    # Real canvas content: customtkinter scrolls it itself.
-                    return
-                parent = getattr(parent, "master", None)
-            x = int(event.x_root) - int(canvas.winfo_rootx())  # type: ignore[attr-defined]
-            y = int(event.y_root) - int(canvas.winfo_rooty())  # type: ignore[attr-defined]
-            if not (0 <= x < canvas.winfo_width() and 0 <= y < canvas.winfo_height()):
-                return
-            delta = int(getattr(event, "delta", 0))
-            units = -delta if sys.platform == "darwin" else -int(delta / 30)
-            if units:
-                canvas.yview("scroll", units, "units")
-        except (tk.TclError, AttributeError, ValueError, TypeError):
-            return
-
-    def _build_header(self, main: object) -> None:
-        # Header: height 56, paper-0, a 1px line-200 bottom border. Left: mark,
-        # product name, a hairline, the subtitle. Right: language, then theme.
-        header = ctk.CTkFrame(main, fg_color=PAPER_0, corner_radius=0, height=56)
-        header.grid(row=0, column=0, sticky="ew")
-        header.grid_columnconfigure(1, weight=1)
-        header.grid_rowconfigure(0, weight=1)
-        header.grid_propagate(False)
-
-        logo = ctk.CTkFrame(header, fg_color="transparent")
-        logo.grid(row=0, column=0, padx=(PANEL_PAD_X, 0), sticky="w")
-
-        self._header_image = self._load_header_image()
-        if self._header_image is not None:
-            ctk.CTkLabel(logo, text="", image=self._header_image).grid(
-                row=0, column=0, padx=(0, 10), sticky="w"
-            )
-        else:
-            ctk.CTkLabel(
-                logo,
-                text="H",
-                width=28,
-                height=28,
-                corner_radius=6,
-                fg_color=TEAL_500,
-                text_color=PAPER_0,
-                font=self._font(16, "bold"),
-            ).grid(row=0, column=0, padx=(0, 10), sticky="w")
-
-        ctk.CTkLabel(
-            logo,
-            text=APP_TITLE,
-            anchor="w",
-            height=24,
-            font=self._font(16, "bold"),
-            text_color=INK_900,
-        ).grid(row=0, column=1, sticky="w")
-        ctk.CTkFrame(logo, width=1, height=16, corner_radius=0, fg_color=LINE_200).grid(
-            row=0, column=2, padx=12
-        )
-        self._label(
-            logo,
-            "subtitle",
-            anchor="w",
-            height=24,
-            text_color=INK_500,
-            font=self._font(12),
-        ).grid(row=0, column=3, sticky="w")
-
-        controls = ctk.CTkFrame(header, fg_color="transparent")
-        controls.grid(row=0, column=2, padx=PANEL_PAD_X, sticky="e")
-
-        language = ctk.CTkFrame(
-            controls,
-            fg_color=PAPER_0,
-            border_color=LINE_300,
-            border_width=1,
-            corner_radius=6,
-        )
-        language.grid(row=0, column=1, sticky="e")
-        active = str(self.language_var.get())
-        # Segments are "中文" | "EN", 44x26 each.
-        for column, (code, text) in enumerate((("zh", "中文"), ("en", "EN"))):
-            is_active = code == active
-            button = ctk.CTkButton(
-                language,
-                text=text,
-                width=44,
-                height=26,
-                corner_radius=6,
-                border_width=0,
-                fg_color=TEAL_50 if is_active else PAPER_0,
-                hover_color=TEAL_50 if is_active else PAPER_100,
-                text_color=TEAL_700 if is_active else INK_600,
-                text_color_disabled=INK_500,
-                font=self._font(12, "bold"),
-                command=lambda value=code: self._set_language(value),
-            )
-            button.grid(row=0, column=column, padx=2, pady=2)
-            # Both language segments are keyboard-reachable.
-            bind_button_keyboard(button)
-            self._language_buttons[code] = button
-
-        self._build_theme_control(controls)
-
-        ctk.CTkFrame(header, height=1, corner_radius=0, fg_color=LINE_200).grid(
-            row=1, column=0, columnspan=3, sticky="ew"
-        )
-
-    def _theme_names(self) -> list[str]:
-        """Theme display names for the current UI language, in registry order."""
-
-        language = str(self.language_var.get())
-        return [
-            theme.name_zh if language == "zh" else theme.name_en
-            for theme in THEMES.values()
-        ]
-
-    def _refresh_theme_control(self) -> None:
-        option = getattr(self, "theme_option", None)
-        if option is None:
-            return
-        try:
-            values = self._theme_names()
-            option.configure(values=values)
-            # The display shows the localized name; theme_var itself keeps the
-            # registry id and is deliberately not bound to the OptionMenu.
-            option.set(self._theme_names_for(str(self.theme_var.get())))
-            option.configure(
-                state="disabled" if self.is_running else "normal",
-                fg_color=PAPER_0,
-                button_color=PAPER_100,
-                button_hover_color=PAPER_200,
-                text_color=INK_900,
-                text_color_disabled=INK_500,
-                dropdown_fg_color=PAPER_0,
-                dropdown_hover_color=TEAL_50,
-                dropdown_text_color=INK_900,
-            )
-        except (tk.TclError, AttributeError, ValueError):
-            return
-
-    def _build_theme_control(self, controls: object) -> None:
-        # Placed right after the language segmented control. The OptionMenu shows
-        # the four theme names in the current UI language and rebuilds the window
-        # on selection; disabled while a run is in progress.
-        theme_frame = ctk.CTkFrame(controls, fg_color="transparent")
-        theme_frame.grid(row=0, column=2, padx=(12, 0), sticky="e")
-        self.theme_label = self._label(
-            theme_frame,
-            "theme_label",
-            text_color=INK_600,
-            font=self._font(12),
-        )
-        self.theme_label.grid(row=0, column=0, padx=(0, 6), sticky="w")
-        self.theme_option = ctk.CTkOptionMenu(
-            theme_frame,
-            values=self._theme_names(),
-            width=132,
-            height=26,
-            corner_radius=6,
-            fg_color=PAPER_0,
-            button_color=PAPER_100,
-            button_hover_color=PAPER_200,
-            text_color=INK_900,
-            text_color_disabled=INK_500,
-            dropdown_fg_color=PAPER_0,
-            dropdown_hover_color=TEAL_50,
-            dropdown_text_color=INK_900,
-            dropdown_font=self._font(12),
-            font=self._font(12),
-            command=self._on_theme_selected,
-        )
-        self.theme_option.grid(row=0, column=1, sticky="e")
-        self._language_refreshers.append(self._refresh_theme_control)
-        self._make_theme_option_keyboard_reachable(self.theme_option)
-        self._refresh_theme_control()
-
-    def _theme_names_for(self, theme_id: str) -> str:
-        theme = THEMES.get(theme_id, THEMES[DEFAULT_THEME])
-        language = str(self.language_var.get())
-        return theme.name_zh if language == "zh" else theme.name_en
-
-    def _on_theme_selected(self, choice: str) -> None:
-        for theme_id, theme in THEMES.items():
-            if choice in (theme.name_en, theme.name_zh):
-                if theme_id != str(self.theme_var.get()):
-                    self.apply_theme(theme_id)
-                return
-
-    def _make_theme_option_keyboard_reachable(self, option: object) -> None:
-        # Spec section 7.5: the OptionMenu's internal canvas must take focus and
-        # Return/Space open the dropdown (Return is also re-bound below because
-        # CTkOptionMenu ships without a keyboard binding).
-        canvas = getattr(option, "_canvas", None)
-        if canvas is None:
-            return
-        try:
-            canvas.configure(takefocus=1)
-            canvas.bind("<Return>", self._invoke_theme_dropdown)
-            canvas.bind("<KP_Enter>", self._invoke_theme_dropdown)
-            canvas.bind("<space>", self._invoke_theme_dropdown)
-        except (tk.TclError, AttributeError):
-            return
-        setattr(option, "_hemispec_theme_dropdown", self._invoke_theme_dropdown)
-
-    def _invoke_theme_dropdown(self, _event: object = None) -> str:
-        option = getattr(self, "theme_option", None)
-        if option is None:
-            return "break"
-        if str(option.cget("state")) == "disabled":
-            return "break"
-        try:
-            option._open_dropdown_menu()
-        except (tk.TclError, AttributeError):
-            pass
-        return "break"
+        for timer in self.tk.splitlist(self.tk.call("after", "info")):
+            command = self.tk.splitlist(self.tk.call("after", "info", timer))[0]
+            if not self.tk.splitlist(self.tk.call("info", "commands", command)):
+                self.tk.call("after", "cancel", timer)
 
     def _load_header_image(self) -> object | None:
         self._header_mark_path = None
@@ -2880,620 +2496,11 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
 
             with Image.open(path) as opened:
                 image = opened.convert("RGBA").copy()
-            header_image = ctk.CTkImage(light_image=image, dark_image=image, size=(28, 28))
+            header_image = ctk.CTkImage(light_image=image, dark_image=image, size=(34, 34))
             self._header_mark_path = path
             return header_image
         except Exception:
             return None
-
-    # ----------------------------------------------------------------- blocks
-    def _section_head(self, parent: object, number: str, title_key: str) -> object:
-        # Section head: step number, 14px title; column 2 is free for a
-        # right-aligned status such as the live match count.
-        head = ctk.CTkFrame(parent, fg_color="transparent")
-        head.grid_columnconfigure(2, weight=1)
-        ctk.CTkLabel(
-            head,
-            text=number,
-            height=20,
-            text_color=TEAL_600,
-            font=self._font(12),
-        ).grid(row=0, column=0, padx=(0, 8), sticky="w")
-        self._label(
-            head,
-            title_key,
-            height=20,
-            text_color=INK_900,
-            font=self._font(14, "bold"),
-        ).grid(row=0, column=1, sticky="w")
-        return head
-
-    def _section_frame(self, parent: object) -> tuple[object, object]:
-        # A configuration block: a flat section inside the panel, a bordered
-        # card in the single column. ``inner`` carries the padding that
-        # _apply_layout_mode switches between the two presentations.
-        card = ctk.CTkFrame(
-            parent, fg_color=PAPER_0, border_color=LINE_200, border_width=0, corner_radius=0
-        )
-        card.grid_columnconfigure(0, weight=1)
-        inner = ctk.CTkFrame(card, fg_color="transparent")
-        inner.grid(row=0, column=0, sticky="ew")
-        inner.grid_columnconfigure(0, weight=1)
-        return card, inner
-
-    def _path_entry(self, parent: object, var_key: str) -> object:
-        entry = ctk.CTkEntry(
-            parent,
-            textvariable=self.vars[var_key],
-            height=34,
-            corner_radius=6,
-            border_width=1,
-            border_color=LINE_400,
-            fg_color=PAPER_0,
-            text_color=INK_900,
-            placeholder_text_color=INK_500,
-            font=self._font(12),
-        )
-        entry.bind("<KeyRelease>", lambda _event: self._on_config_changed())
-        entry.bind("<FocusIn>", lambda _event: entry.configure(border_color=TEAL_500))
-        entry.bind("<FocusOut>", lambda _event: entry.configure(border_color=LINE_400))
-        return entry
-
-    def _hint(self, parent: object, key: str) -> object:
-        return self._label(
-            parent,
-            key,
-            wraplength=446,
-            justify="left",
-            anchor="w",
-            text_color=INK_500,
-            font=self._font(12),
-        )
-
-    def _build_input_output_card(self, parent: object, row: int) -> object:
-        # Section 01: input glob + Browse with the live match count (debounced
-        # 300ms) in the section head. Section 02: output folder + Browse/Open.
-        card, inner = self._section_frame(parent)
-        self._section_inners = [inner]
-
-        head = self._section_head(inner, "01", "field_input")
-        head.grid(row=0, column=0, pady=(16, 10), sticky="ew")
-        self.match_count_label = ctk.CTkLabel(
-            head,
-            text="",
-            height=20,
-            anchor="e",
-            text_color=INK_500,
-            font=self._font(12),
-        )
-        self.match_count_label.grid(row=0, column=2, sticky="e")
-
-        input_row = ctk.CTkFrame(inner, fg_color="transparent")
-        input_row.grid(row=1, column=0, pady=(0, 8), sticky="ew")
-        input_row.grid_columnconfigure(0, weight=1)
-        self.input_entry = self._path_entry(input_row, "input_glob")
-        self.input_entry.configure(placeholder_text=self._t("input_placeholder"))
-        self.input_entry.grid(row=0, column=0, padx=(0, 8), sticky="ew")
-
-        def refresh_placeholder() -> None:
-            self.input_entry.configure(placeholder_text=self._t("input_placeholder"))
-
-        self._language_refreshers.append(refresh_placeholder)
-        self.input_browse_button = self._browse_button(input_row, self._browse_input_file)
-        self.input_browse_button.grid(row=0, column=1, sticky="e")
-        self._schedule_match_count()
-
-        self._hint(inner, "note_preprocess").grid(row=2, column=0, pady=(0, 16), sticky="w")
-        ctk.CTkFrame(inner, height=1, corner_radius=0, fg_color=LINE_200).grid(
-            row=3, column=0, sticky="ew"
-        )
-
-        self._section_head(inner, "02", "field_output").grid(
-            row=4, column=0, pady=(16, 10), sticky="ew"
-        )
-        output_row = ctk.CTkFrame(inner, fg_color="transparent")
-        output_row.grid(row=5, column=0, pady=(0, 8), sticky="ew")
-        output_row.grid_columnconfigure(0, weight=1)
-        self.output_entry = self._path_entry(output_row, "out_dir")
-        self.output_entry.grid(row=0, column=0, padx=(0, 8), sticky="ew")
-        self.output_browse_button = self._browse_button(output_row, self._browse_output_dir)
-        self.output_browse_button.grid(row=0, column=1, padx=(0, 6))
-        self.open_button = ctk.CTkButton(
-            output_row,
-            text=self._t("button_open_folder"),
-            command=self._open_output,
-            height=34,
-            width=64,
-            corner_radius=6,
-            fg_color=PAPER_0,
-            hover_color=PAPER_100,
-            border_width=1,
-            border_color=LINE_300,
-            text_color=INK_900,
-            text_color_disabled=INK_500,
-            font=self._font(13),
-        )
-        self.open_button.grid(row=0, column=2)
-        self._register_label(self.open_button, "button_open_folder")
-        bind_button_keyboard(self.open_button)
-
-        self._hint(inner, "output_hint").grid(row=6, column=0, pady=(0, 16), sticky="w")
-        return card
-
-    def _build_optional_card(self, parent: object, row: int) -> object:
-        # Section 03: four toggle rows. ROI on reveals the atlas and label-table
-        # pickers, indented behind a 2px line-200 rule.
-        card, inner = self._section_frame(parent)
-        self._section_inners.append(inner)
-
-        # Divider between sections 02 and 03; hidden when the block is a card.
-        self._optional_rule = ctk.CTkFrame(inner, height=1, corner_radius=0, fg_color=LINE_200)
-        self._optional_rule.grid(row=0, column=0, sticky="ew")
-        self._section_head(inner, "03", "optional_title").grid(
-            row=1, column=0, pady=(16, 12), sticky="ew"
-        )
-
-        next_row = 2
-        self._toggle_row(
-            inner, next_row, "switch_roi", "export_roi_table", self._sync_roi_state,
-            description_key="note_roi",
-        )
-        next_row += 1
-        self.roi_reveal = ctk.CTkFrame(inner, fg_color="transparent")
-        self.roi_reveal.grid(row=next_row, column=0, padx=(2, 0), pady=(0, 16), sticky="ew")
-        self.roi_reveal.grid_columnconfigure(1, weight=1)
-        rule = ctk.CTkFrame(self.roi_reveal, width=2, height=1, corner_radius=0, fg_color=LINE_200)
-        rule.grid(row=0, column=0, padx=(0, 12), sticky="ns")
-        rule.grid_propagate(False)
-        roi_fields = ctk.CTkFrame(self.roi_reveal, fg_color="transparent")
-        roi_fields.grid(row=0, column=1, sticky="ew")
-        roi_fields.grid_columnconfigure(1, weight=1)
-        self.roi_widgets: list[object] = []
-        for field_row, (label_key, var_key, browse) in enumerate(
-            (
-                ("field_atlas", "roi_atlas", self._browse_atlas_file),
-                ("field_labels", "roi_label_table", self._browse_label_file),
-            )
-        ):
-            self.roi_widgets.extend(self._entry_row(roi_fields, field_row, label_key, var_key, browse))
-        next_row += 1
-
-        classifier_label, _classifier_toggle = self._toggle_row(
-            inner, next_row, "switch_classifier", "run_classifier", self._sync_classifier_state
-        )
-        # The dependency note takes the description slot while the switch is on.
-        self.classifier_note = self._label(
-            classifier_label.master,
-            "classifier_needs_roi",
-            anchor="w",
-            height=18,
-            text_color=VERM_700,
-            font=self._font(12),
-        )
-        self.classifier_note.grid(row=1, column=0, sticky="w")
-        next_row += 1
-        self._toggle_row(
-            inner, next_row, "switch_trt", "run_trt", self._on_config_changed,
-            description_key="note_trt",
-        )
-        next_row += 1
-        self._toggle_row(
-            inner, next_row, "switch_keep", "keep_intermediate", self._on_config_changed,
-            description_key="note_keep",
-        )
-        self._sync_classifier_note()
-        self.vars["run_classifier"].trace_add(  # type: ignore[union-attr]
-            "write", lambda *_args: self._sync_classifier_note()
-        )
-        return card
-
-    def _sync_classifier_note(self) -> None:
-        if not hasattr(self, "classifier_note"):
-            return
-        if bool(self.vars["run_classifier"].get()):  # type: ignore[union-attr]
-            self.classifier_note.grid()
-        else:
-            self.classifier_note.grid_remove()
-
-    def _build_tabs_panel(self, parent: object) -> object:
-        # Log / Equivalent CLI tabs below the run card. Both text boxes stay
-        # alive; selecting a tab only swaps which page and toolbar are gridded.
-        panel = ctk.CTkFrame(parent, corner_radius=0, fg_color="transparent")
-        panel.grid_columnconfigure(0, weight=1)
-        panel.grid_rowconfigure(2, weight=1)
-
-        bar = ctk.CTkFrame(panel, corner_radius=0, fg_color="transparent")
-        bar.grid(row=0, column=0, sticky="ew")
-        bar.grid_columnconfigure(2, weight=1)
-        self._tab_fonts = (self._font(13), self._font(13, "bold"))
-        self._tab_buttons: dict[str, object] = {}
-        self._tab_underlines: dict[str, object] = {}
-        self._tab_tools: dict[str, object] = {}
-        self._tab_page_frames: dict[str, object] = {}
-        self._active_tab = "log"
-        for column, (name, key) in enumerate((("log", "log_title"), ("cli", "cli_title"))):
-            button = ctk.CTkButton(
-                bar,
-                text=self._t(key),
-                command=lambda value=name: self._select_tab(value),
-                width=48,
-                height=30,
-                corner_radius=0,
-                border_width=0,
-                fg_color="transparent",
-                hover_color=PAPER_100,
-                text_color=INK_500,
-                text_color_disabled=INK_500,
-                font=self._tab_fonts[0],
-            )
-            button.grid(row=0, column=column, padx=(0, 4), sticky="w")
-            self._register_label(button, key)
-            bind_button_keyboard(button)
-            underline = ctk.CTkFrame(
-                bar, width=1, height=2, corner_radius=0, fg_color="transparent"
-            )
-            underline.grid(row=1, column=column, padx=(0, 4), sticky="ew")
-            self._tab_buttons[name] = button
-            self._tab_underlines[name] = underline
-
-        log_tools = ctk.CTkFrame(bar, corner_radius=0, fg_color="transparent")
-        self.log_copy_button = self._ghost_button(log_tools, "button_copy_log", self._copy_log, width=80)
-        self.log_copy_button.grid(row=0, column=0, padx=(0, 4))
-        self.log_open_button = self._ghost_button(log_tools, "button_open", self._open_output)
-        self.log_open_button.grid(row=0, column=1, padx=(0, 4))
-        # Clear Log is retained as existing behavior.
-        self.clear_button = self._ghost_button(log_tools, "button_clear", self._clear_log, width=80)
-        self.clear_button.grid(row=0, column=2)
-        cli_tools = ctk.CTkFrame(bar, corner_radius=0, fg_color="transparent")
-        self.copy_button = self._ghost_button(cli_tools, "button_copy", self._copy_cli, width=72)
-        self.copy_button.grid(row=0, column=0)
-        for name, tools in (("log", log_tools), ("cli", cli_tools)):
-            tools.grid(row=0, column=3, rowspan=2, sticky="e")
-            self._tab_tools[name] = tools
-
-        ctk.CTkFrame(panel, height=1, corner_radius=0, fg_color=LINE_200).grid(
-            row=1, column=0, sticky="ew"
-        )
-        self._tab_pages = ctk.CTkFrame(panel, corner_radius=0, fg_color="transparent")
-        self._tab_pages.grid(row=2, column=0, pady=(10, 0), sticky="nsew")
-        self._tab_pages.grid_columnconfigure(0, weight=1)
-        self._tab_pages.grid_rowconfigure(0, weight=1)
-        return panel
-
-    def _select_tab(self, name: str) -> None:
-        buttons = getattr(self, "_tab_buttons", {})
-        if name not in buttons:
-            return
-        self._active_tab = name
-        for key, button in buttons.items():
-            active = key == name
-            try:
-                button.configure(  # type: ignore[attr-defined]
-                    text_color=INK_900 if active else INK_500,
-                    font=self._tab_fonts[1 if active else 0],
-                )
-                self._tab_underlines[key].configure(  # type: ignore[attr-defined]
-                    fg_color=TEAL_500 if active else "transparent"
-                )
-                for widget in (self._tab_tools.get(key), self._tab_page_frames.get(key)):
-                    if widget is None:
-                        continue
-                    if active:
-                        widget.grid()  # type: ignore[attr-defined]
-                    else:
-                        widget.grid_remove()  # type: ignore[attr-defined]
-            except (tk.TclError, AttributeError, ValueError):
-                continue
-
-    def _tab_page(self, parent: object, name: str) -> object:
-        page = ctk.CTkFrame(parent, corner_radius=0, fg_color="transparent")
-        page.grid(row=0, column=0, sticky="nsew")
-        page.grid_columnconfigure(0, weight=1)
-        page.grid_rowconfigure(0, weight=1)
-        self._tab_page_frames[name] = page
-        return page
-
-    def _build_cli_card(self, parent: object, row: int) -> object:
-        # "Equivalent CLI" tab page: a sunken read-only box. Its Copy button
-        # lives in the tab bar.
-        page = self._tab_page(parent, "cli")
-        self.cli_box = ctk.CTkTextbox(
-            page,
-            height=160,
-            wrap="word",
-            corner_radius=8,
-            border_width=1,
-            border_color=LINE_200,
-            fg_color=PAPER_100,
-            text_color=INK_700,
-            scrollbar_button_color=LINE_300,
-            scrollbar_button_hover_color=LINE_400,
-            font=self._font(12, mono=True),
-        )
-        self.cli_box.grid(row=0, column=0, sticky="nsew")
-        self._refresh_cli_box()
-        return page
-
-    def _build_environment_card(self, parent: object, row: int) -> object:
-        # Environment strip (no card): label, four dot + name items that wrap
-        # to a second line when the strip is narrow, the mode badge, Refresh.
-        # A detail line appears below only for partial or missing assets.
-        card = ctk.CTkFrame(parent, corner_radius=0, fg_color="transparent")
-        card.grid_columnconfigure(1, weight=1)
-        self._label(
-            card,
-            "status_title",
-            height=28,
-            text_color=INK_500,
-            font=self._font(12),
-        ).grid(row=0, column=0, padx=(0, 14), sticky="nw")
-        self.asset_status_frame = ctk.CTkFrame(card, corner_radius=0, fg_color="transparent")
-        self.asset_status_frame.grid(row=0, column=1, pady=3, sticky="ew")
-        self.asset_status_frame.bind("<Configure>", self._reflow_assets, add="+")
-        self.mode_badge = ctk.CTkLabel(
-            card,
-            textvariable=self.runtime_mode_var,
-            width=100,
-            height=22,
-            corner_radius=11,
-            fg_color=PAPER_200,
-            text_color=INK_600,
-            font=self._font(11, "bold"),
-        )
-        self.mode_badge.grid(row=0, column=2, padx=(8, 6), pady=3, sticky="ne")
-        self.refresh_button = self._ghost_button(
-            card, "button_refresh", self._refresh_runtime_status, width=72
-        )
-        self.refresh_button.grid(row=0, column=3, sticky="ne")
-        self.asset_detail_frame = ctk.CTkFrame(card, corner_radius=0, fg_color="transparent")
-        self.asset_detail_frame.grid(row=1, column=0, columnspan=4, sticky="ew")
-        self.asset_detail_frame.grid_columnconfigure(0, weight=1)
-        self._asset_font = self._font(12)
-        self._asset_items: list[object] = []
-        self._refresh_runtime_status()
-        return card
-
-    def _reflow_assets(self, _event: object = None) -> None:
-        # Flow layout for the environment items: fill a row, then wrap.
-        frame = getattr(self, "asset_status_frame", None)
-        if frame is None:
-            return
-        try:
-            available = int(frame.winfo_width())
-            gap = int(round(18 * _widget_scaling(self)))
-            if available <= 1:
-                available = 10**6
-            used = 0
-            row = 0
-            column = 0
-            for item in list(getattr(self, "_asset_items", [])):
-                need = int(item.winfo_reqwidth())  # type: ignore[attr-defined]
-                if column and used + need > available:
-                    row += 1
-                    column = 0
-                    used = 0
-                tk.Grid.grid_configure(
-                    item, row=row, column=column, padx=(0, gap), pady=0, sticky="w"
-                )
-                used += need + gap
-                column += 1
-        except (tk.TclError, AttributeError, ValueError):
-            return
-
-    def _build_run_card(self, parent: object, row: int) -> object:
-        # Run card: Run and Stop on the left, the two-line status on the right
-        # ("R→L 12/24" over "50% · 03:12"), the flow diagram, the progress bar.
-        card = ctk.CTkFrame(
-            parent, fg_color=PAPER_0, border_color=LINE_200, border_width=1, corner_radius=10
-        )
-        card.grid_columnconfigure(0, weight=1)
-
-        actions = ctk.CTkFrame(card, fg_color="transparent")
-        actions.grid(row=0, column=0, padx=18, pady=(16, 0), sticky="ew")
-        actions.grid_columnconfigure(2, weight=1)
-        self.run_button = ctk.CTkButton(
-            actions,
-            text=self._t("button_run"),
-            command=self._run_clicked,
-            width=200,
-            height=40,
-            corner_radius=6,
-            fg_color=TEAL_600,
-            hover_color=TEAL_700,
-            text_color=PAPER_0,
-            text_color_disabled=INK_500,
-            font=self._font(14, "bold"),
-        )
-        self.run_button.grid(row=0, column=0, padx=(0, 8), sticky="w")
-        bind_button_keyboard(self.run_button)
-        self.stop_button = ctk.CTkButton(
-            actions,
-            text=self._t("button_stop"),
-            command=self._stop_clicked,
-            width=96,
-            height=40,
-            corner_radius=6,
-            state="disabled",
-            fg_color=PAPER_0,
-            hover_color=VERM_50,
-            border_width=1,
-            border_color=VERM_500,
-            text_color=DANGER_TEXT,
-            text_color_disabled=INK_500,
-            font=self._font(14, "bold"),
-        )
-        self.stop_button.grid(row=0, column=1, sticky="w")
-        bind_button_keyboard(self.stop_button)
-        self._register_label(self.run_button, "button_run")
-        self._register_label(self.stop_button, "button_stop")
-        self._language_refreshers.append(self._refresh_action_buttons)
-
-        status = ctk.CTkFrame(actions, fg_color="transparent")
-        status.grid(row=0, column=3, sticky="e")
-        self.run_stage_label = ctk.CTkLabel(
-            status,
-            text="",
-            height=20,
-            anchor="e",
-            text_color=INK_900,
-            font=self._font(13, "bold"),
-        )
-        self.run_stage_label.grid(row=0, column=0, sticky="e")
-        self.run_elapsed_label = ctk.CTkLabel(
-            status,
-            text="",
-            height=18,
-            anchor="e",
-            text_color=INK_500,
-            font=self._font(12),
-        )
-        self.run_elapsed_label.grid(row=1, column=0, sticky="e")
-
-        self.stepper = Stepper(card, self._font)
-        self.stepper.grid(row=1, column=0, padx=18, pady=(16, 14), sticky="ew")
-        self.stepper.set_language(str(self.language_var.get()))
-        self.stepper.reset(bool(self.vars["export_roi_table"].get()))
-
-        self.progress_bar = ctk.CTkProgressBar(
-            card,
-            height=8,
-            corner_radius=4,
-            progress_color=TEAL_500,
-            fg_color=PAPER_200,
-        )
-        self.progress_bar.grid(row=2, column=0, padx=18, pady=(0, 18), sticky="ew")
-        self.progress_bar.set(0)
-        self._refresh_status_line()
-        return card
-
-    def _build_log_card(self, parent: object, row: int) -> object:
-        # "Log" tab page: the expanding log text box (min height 160). Its
-        # toolbar ("Copy log" / "Open output" / "Clear Log") lives in the tab bar.
-        page = self._tab_page(parent, "log")
-        self.log_box = ctk.CTkTextbox(
-            page,
-            height=160,
-            wrap="word",
-            corner_radius=8,
-            border_width=1,
-            border_color=LINE_200,
-            fg_color=LOG_BG,
-            text_color=INK_700,
-            scrollbar_button_color=LINE_300,
-            scrollbar_button_hover_color=LINE_400,
-            font=self._font(12, mono=True),
-        )
-        self.log_box.grid(row=0, column=0, sticky="nsew")
-        self._configure_log_tags()
-        self._log("Ready. Configure inputs and click Run HemiSpec.\n")
-        return page
-
-    def _ghost_button(self, parent: object, key: str, command: Callable[[], None], width: int = 96) -> object:
-        button = ctk.CTkButton(
-            parent,
-            text=self._t(key),
-            command=command,
-            height=28,
-            width=width,
-            corner_radius=6,
-            fg_color="transparent",
-            hover_color=TEAL_50,
-            text_color=TEAL_600,
-            text_color_disabled=INK_500,
-            font=self._font(12),
-        )
-        self._register_label(button, key)
-        # Spec section 7.5: every action is keyboard-reachable.
-        bind_button_keyboard(button)
-        return button
-
-    def _browse_button(self, parent: object, command: Callable[[], None]) -> object:
-        button = ctk.CTkButton(
-            parent,
-            text=self._t("button_browse"),
-            width=88,
-            height=34,
-            corner_radius=6,
-            command=command,
-            fg_color=PAPER_0,
-            hover_color=PAPER_100,
-            border_width=1,
-            border_color=LINE_300,
-            text_color=INK_900,
-            text_color_disabled=INK_500,
-            font=self._font(13),
-        )
-        self._register_label(button, "button_browse")
-        bind_button_keyboard(button)
-        return button
-
-    def _entry_row(self, parent: object, row: int, label_key: str, var_key: str, browse: Callable[[], None]) -> list[object]:
-        label_widget = self._label(
-            parent, label_key, anchor="w", text_color=INK_500, font=self._font(12)
-        )
-        label_widget.grid(row=row, column=0, padx=(0, 8), pady=(0, 8), sticky="w")
-        entry = self._path_entry(parent, var_key)
-        entry.grid(row=row, column=1, padx=(0, 8), pady=(0, 8), sticky="ew")
-        parent.grid_columnconfigure(1, weight=1)  # type: ignore[attr-defined]
-        button = self._browse_button(parent, browse)
-        button.grid(row=row, column=2, pady=(0, 8), sticky="e")
-        return [label_widget, entry, button]
-
-    def _toggle_row(
-        self,
-        parent: object,
-        row: int,
-        label_key: str,
-        var_key: str,
-        command: Callable[[], None],
-        *,
-        description_key: str | None = None,
-    ) -> list[object]:
-        # Label 13 ink-900 with a 12 ink-500 description below and a
-        # right-aligned Canvas capsule. The label is clickable.
-        frame = ctk.CTkFrame(parent, fg_color="transparent")
-        frame.grid(row=row, column=0, pady=(0, 16), sticky="ew")
-        frame.grid_columnconfigure(0, weight=1)
-
-        text_frame = ctk.CTkFrame(frame, fg_color="transparent")
-        text_frame.grid(row=0, column=0, sticky="w")
-        label = self._label(
-            text_frame,
-            label_key,
-            anchor="w",
-            justify="left",
-            wraplength=390,
-            height=20,
-            text_color=INK_900,
-            font=self._font(13),
-        )
-        label.grid(row=0, column=0, sticky="w")
-        if description_key is not None:
-            self._label(
-                text_frame,
-                description_key,
-                anchor="w",
-                justify="left",
-                wraplength=390,
-                text_color=INK_500,
-                font=self._font(12),
-            ).grid(row=1, column=0, sticky="w")
-
-        variable = self.vars[var_key]
-        toggle = ToggleCapsule(frame, variable, command=command)
-        toggle.grid(row=0, column=1, padx=(12, 0), sticky="ne")
-
-        def click_label(_event: object = None) -> None:
-            toggle.toggle()
-
-        label.bind("<Button-1>", click_label)
-        label.configure(cursor="hand2")
-
-        self._language_refreshers.append(toggle._redraw)
-        self.vars[var_key].trace_add(  # type: ignore[union-attr]
-            "write", lambda *_args: toggle._redraw()
-        )
-        return [label, toggle]
 
     # --------------------------------------------------------------- browsing
     def _browse_input_file(self) -> None:
@@ -3523,30 +2530,63 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
             self.vars["roi_label_table"].set(path)  # type: ignore[union-attr]
             self._on_config_changed()
 
-    # ------------------------------------------------------------- validation
+    # ---------------------------------------------------------------- options
     def _sync_classifier_state(self) -> None:
+        # The classifier reads the ROI table, so switching it on switches ROI on.
         if bool(self.vars["run_classifier"].get()):  # type: ignore[union-attr]
             self.vars["export_roi_table"].set(True)  # type: ignore[union-attr]
         self._sync_roi_state()
 
+    def _roi_toggled(self) -> None:
+        if not bool(self.vars["export_roi_table"].get()):  # type: ignore[union-attr]
+            self.vars["run_classifier"].set(False)  # type: ignore[union-attr]
+        self._sync_roi_state()
+
     def _sync_roi_state(self) -> None:
-        roi_enabled = bool(self.vars["export_roi_table"].get()) or bool(self.vars["run_classifier"].get())  # type: ignore[union-attr]
-        state = "normal" if roi_enabled else "disabled"
-        warned = False
-        for widget in getattr(self, "roi_widgets", []):
-            try:
-                widget.configure(state=state)
-            except (tk.TclError, AttributeError, ValueError) as exc:
-                if not warned:
-                    self._log(f"[warning] Could not update ROI widget state: {exc}\n")
-                    warned = True
-        # Spec section 7.2: the pickers are revealed only while ROI export is on.
-        if hasattr(self, "roi_reveal"):
-            if bool(self.vars["export_roi_table"].get()):  # type: ignore[union-attr]
-                self.roi_reveal.grid()
-            else:
-                self.roi_reveal.grid_remove()
+        self._refresh_atlas_summary()
         self._on_config_changed()
+
+    def _toggle_atlas_files(self) -> None:
+        self._atlas_open = not self._atlas_open
+        self._refresh_atlas_summary()
+
+    def _atlas_paths(self) -> tuple[Path | None, Path | None]:
+        return (
+            _optional_path(str(self.vars["roi_atlas"].get())),  # type: ignore[union-attr]
+            _optional_path(str(self.vars["roi_label_table"].get())),  # type: ignore[union-attr]
+        )
+
+    def _refresh_atlas_summary(self) -> None:
+        """Show which atlas the ROI table uses, and the pickers when asked for."""
+
+        if not bool(self.vars["export_roi_table"].get()):  # type: ignore[union-attr]
+            for widget in (self.atlas_label, self.atlas_button, self.roi_reveal):
+                widget.grid_remove()
+            return
+        atlas, labels = self._atlas_paths()
+        if atlas is None or not atlas.is_file():
+            text, color = self._t("atlas_missing"), WARNING_FG
+        else:
+            name = ellipsize(re.sub(r"\.nii(\.gz)?$", "", atlas.name), 30)
+            key = "atlas_ready" if labels is not None and labels.is_file() else "atlas_no_labels"
+            text, color = self._t(key).format(name=name), INK_SOFT
+        self.atlas_label.configure(text=text, text_color=color)
+        self.atlas_label.grid()
+        self.atlas_button.configure(text=self._t("atlas_hide" if self._atlas_open else "atlas_change"))
+        self.atlas_button.grid()
+        if self._atlas_open:
+            self.roi_reveal.grid()
+        else:
+            self.roi_reveal.grid_remove()
+
+    def _set_settings_locked(self, locked: bool) -> None:
+        # A run uses the settings it started with, so editing them is disabled.
+        for widget in self._lockable:
+            widget.configure(state="disabled" if locked else "normal")  # type: ignore[attr-defined]
+            if isinstance(widget, ctk.CTkEntry):
+                widget.configure(fg_color=PANEL if locked else FIELD, text_color=INK_SOFT if locked else INK)
+        for toggle in self._toggles:
+            toggle.set_enabled(not locked)
 
     def _state_snapshot(self) -> dict[str, object]:
         snapshot: dict[str, object] = {}
@@ -3579,8 +2619,6 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
     def _schedule_match_count(self, delay_ms: int = MATCH_DEBOUNCE_MS) -> None:
         """Debounce the live glob match count so typing never scans every key."""
 
-        if not hasattr(self, "match_count_label"):
-            return
         if self._match_after_id is not None:
             try:
                 self.after_cancel(self._match_after_id)
@@ -3590,22 +2628,19 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
 
     def _refresh_match_count(self) -> None:
         self._match_after_id = None
-        if not hasattr(self, "match_count_label"):
-            return
-        try:
-            input_glob = str(self.vars["input_glob"].get())  # type: ignore[union-attr]
-        except (AttributeError, tk.TclError):
-            return
-        count = safe_match_count(input_glob)
-        text, color = match_count_display(count, str(self.language_var.get()))
-        try:
-            self.match_count_label.configure(text=text, text_color=color)
-        except (tk.TclError, AttributeError, ValueError):
-            pass
+        input_glob = str(self.vars["input_glob"].get())  # type: ignore[union-attr]
+        if input_glob != self._counted_glob and not self.is_running:
+            # New inputs: the previous run's result no longer describes them.
+            self._phase = "idle"
+        self._counted_glob = input_glob
+        self._match_count = safe_match_count(input_glob)
+        text, color = match_count_display(self._match_count, str(self.language_var.get()))
+        self.match_count_label.configure(text=text, text_color=color)
+        self._refresh_action_buttons()
+        self._refresh_run_view()
 
+    # ------------------------------------------------------------ environment
     def _schedule_runtime_status_refresh(self, delay_ms: int = 300) -> None:
-        if not hasattr(self, "asset_status_frame"):
-            return
         if self._status_refresh_after_id is not None:
             try:
                 self.after_cancel(self._status_refresh_after_id)
@@ -3615,89 +2650,65 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
 
     def _refresh_runtime_status(self) -> None:
         self._status_refresh_after_id = None
-        if not hasattr(self, "asset_status_frame"):
-            return
-        for frame in (self.asset_status_frame, self.asset_detail_frame):
-            for child in frame.winfo_children():
-                child.destroy()
+        for child in self.asset_frame.winfo_children():
+            child.destroy()
 
         language = str(self.language_var.get())
+        classifier_required = bool(self.vars["run_classifier"].get())  # type: ignore[union-attr]
         statuses = build_runtime_asset_status(self._state_snapshot())
-        mode_label = runtime_mode_label(statuses)
-        self.runtime_mode_var.set(runtime_mode_display(mode_label, language))
-        if hasattr(self, "mode_badge"):
-            model_enabled = mode_label == "Model-enabled"
-            self.mode_badge.configure(
-                fg_color=TEAL_50 if model_enabled else PAPER_200,
-                text_color=TEAL_700 if model_enabled else INK_600,
-            )
+        self.mode_label.configure(text=runtime_mode_display(runtime_mode_label(statuses), language))
 
-        # One item per asset: an 8px dot and the asset name; anything that is
-        # not ready also carries its state word in the state color. Optional
-        # assets get a hollow ring. Partial and missing assets add one detail
-        # line below the strip (English internally, translated for display).
-        styles = {
-            "ready": (SUCCESS_ACCENT, SUCCESS_FG, "chip_ready"),
-            "partial": (WARNING_ACCENT, WARNING_FG, "chip_partial"),
-            "missing": (VERM_600, VERM_700, "chip_missing"),
-            "optional": (LINE_400, INK_500, "chip_optional"),
-        }
-        classifier_required = bool(self.vars.get("run_classifier").get())  # type: ignore[union-attr]
-        scale = _widget_scaling(self)
-        dot_px = max(6, int(round(8 * scale)))
-        self._asset_items = []
-        detail_row = 0
+        colors = {"ready": SUCCESS_FG, "partial": WARNING_FG, "missing": DANGER_FG, "optional": INK_SOFT}
+        plain, bold = self._asset_fonts
+        states: dict[str, str] = {}
+        row = 0
         for item in statuses:
             state = runtime_status_state(item, classifier_required=classifier_required)
-            dot_color, word_color, chip_key = styles[state]
-            label_key = f"asset_{item.key}"
-            name = self._t(label_key) if label_key in TRANSLATIONS else item.label
-            chip = ctk.CTkFrame(self.asset_status_frame, corner_radius=0, fg_color="transparent")
-            dot = tk.Canvas(
-                chip, width=dot_px, height=dot_px, highlightthickness=0, bd=0, bg=PAPER_50
-            )
-            if state == "optional":
-                dot.create_oval(
-                    1, 1, dot_px - 1, dot_px - 1,
-                    outline=dot_color, width=max(1, int(round(1.5 * scale))),
-                )
-            else:
-                dot.create_oval(0, 0, dot_px, dot_px, fill=dot_color, outline="")
-            dot.pack(side="left", padx=(0, 6))
-            # Plain labels: these rows are rebuilt on every language switch and
-            # status refresh, so they must not accumulate in the i18n registry.
+            states[item.key] = state
+            # Plain labels: these rows are rebuilt on every refresh, so they must
+            # not accumulate in the i18n registry.
             ctk.CTkLabel(
-                chip, text=name, height=22, text_color=INK_700, font=self._asset_font
-            ).pack(side="left")
-            if state != "ready":
-                ctk.CTkLabel(
-                    chip,
-                    text=self._t(chip_key),
-                    height=22,
-                    text_color=word_color,
-                    font=self._asset_font,
-                ).pack(side="left", padx=(5, 0))
-            self._asset_items.append(chip)
+                self.asset_frame, text=self._t(f"asset_{item.key}"), anchor="w", height=26, text_color=INK, font=plain
+            ).grid(row=row, column=0, sticky="w")
+            glyph = "✓ " if state == "ready" else ""
+            ctk.CTkLabel(
+                self.asset_frame,
+                text=glyph + self._t(f"chip_{state}"),
+                anchor="e",
+                height=26,
+                text_color=colors[state],
+                font=bold,
+            ).grid(row=row, column=1, sticky="e")
+            row += 1
             if state in ("partial", "missing"):
-                message, _guidance = runtime_status_display(item, language)
+                message, guidance = runtime_status_display(item, language)
+                separator = "。" if language == "zh" else ". "
                 ctk.CTkLabel(
-                    self.asset_detail_frame,
-                    text=f"{name}: {ellipsize(message, 72)}",
-                    height=18,
+                    self.asset_frame,
+                    text=f"{message}{separator}{guidance}",
                     anchor="w",
-                    text_color=INK_500,
-                    font=self._asset_font,
-                ).grid(row=detail_row, column=0, sticky="ew")
-                detail_row += 1
-        if detail_row:
-            self.asset_detail_frame.grid()
-        else:
-            self.asset_detail_frame.grid_remove()
-        self._reflow_assets()
+                    justify="left",
+                    wraplength=PANEL_TEXT_WIDTH,
+                    text_color=INK_SOFT,
+                    font=plain,
+                ).grid(row=row, column=0, columnspan=2, pady=(0, 8), sticky="w")
+                row += 1
 
+        atlas, _labels = self._atlas_paths()
+        key, level = environment_note(
+            states,
+            atlas_found=atlas is not None and atlas.is_file(),
+            roi_enabled=bool(self.vars["export_roi_table"].get()),  # type: ignore[union-attr]
+            classifier_required=classifier_required,
+        )
+        glyph, color = {
+            "danger": ("!", DANGER_FG), "warning": ("!", WARNING_FG), "success": ("✓", SUCCESS_FG)
+        }[level]
+        self.env_note.configure(text=f"{glyph} {self._t(key)}", text_color=color)
+        self._refresh_atlas_summary()
+
+    # ----------------------------------------------------- command and log tools
     def _refresh_cli_box(self) -> None:
-        if not hasattr(self, "cli_box"):
-            return
         try:
             cli = workflow_cli_display_command(self._state_snapshot())
         except Exception as exc:  # keep GUI responsive while fields are being edited
@@ -3715,31 +2726,19 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
             return
         self.clipboard_clear()
         self.clipboard_append(cli)
-        self._set_status("status_copied")
-        self._show_copy_feedback(self.copy_button)
+        self._show_copy_feedback(self.copy_button, "button_copy")
 
     def _copy_log(self) -> None:
-        # Spec section 7.2/7.3: Copy log is a ghost button with the same
-        # "Copied ✓" feedback as the CLI Copy button.
-        if not hasattr(self, "log_box"):
-            return
-        text = self.log_box.get("1.0", "end-1c")
         self.clipboard_clear()
-        self.clipboard_append(text)
-        self._set_status("status_log_copied")
-        self._show_copy_feedback(self.log_copy_button)
+        self.clipboard_append(self.log_box.get("1.0", "end-1c"))
+        self._show_copy_feedback(self.log_copy_button, "button_copy_log")
 
-    def _show_copy_feedback(self, button: object | None, duration_ms: int = COPY_FEEDBACK_MS) -> None:
-        """Show "Copied ✓" on a Copy button, then revert after 1.5s."""
+    def _show_copy_feedback(self, button: object, key: str, duration_ms: int = COPY_FEEDBACK_MS) -> None:
+        """Show "Copied ✓" on a copy button, then revert to its own label."""
 
-        if button is None:
-            return
         self._revert_copy_feedback()
-        try:
-            button.configure(text=self._t("button_copied"))  # type: ignore[attr-defined]
-        except (tk.TclError, AttributeError, ValueError):
-            return
-        self._copy_feedback_button = button
+        button.configure(text=self._t("button_copied"))  # type: ignore[attr-defined]
+        self._copy_feedback = (button, key)
         self._copy_after_id = self.after(duration_ms, self._revert_copy_feedback)
 
     def _revert_copy_feedback(self) -> None:
@@ -3749,50 +2748,30 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
             except tk.TclError:
                 pass
             self._copy_after_id = None
-        button = self._copy_feedback_button
-        self._copy_feedback_button = None
-        if button is None:
+        feedback, self._copy_feedback = self._copy_feedback, None
+        if feedback is None:
             return
+        button, key = feedback
         try:
-            button.configure(text=self._t("button_copy"))  # type: ignore[attr-defined]
+            button.configure(text=self._t(key))  # type: ignore[attr-defined]
         except (tk.TclError, AttributeError, ValueError):
             pass
 
-    def _open_output(self) -> None:
-        # Spec section 7.2: Open output opens the folder in the OS file manager;
-        # it is a no-op when the folder does not exist yet.
-        try:
-            out = Path(str(self.vars["out_dir"].get()))  # type: ignore[union-attr]
-        except (AttributeError, tk.TclError, ValueError):
-            return
-        if not out.is_dir():
+    def _open_folder(self, folder: Path | None) -> None:
+        # Opens the OS file manager; a no-op while the folder does not exist yet.
+        if folder is None or not folder.is_dir():
             return
         try:
-            _open_path(out)
+            _open_path(folder)
         except Exception as exc:
             messagebox.showerror(self._t("dialog_open_title"), str(exc))
 
-    def _set_open_output_primary(self, primary: bool) -> None:
-        # Spec section 7.3: after a successful run, "Open output" becomes a small
-        # primary button; it returns to the ghost style when a new run starts.
-        button = getattr(self, "log_open_button", None)
-        if button is None:
-            return
-        try:
-            if primary:
-                button.configure(  # type: ignore[attr-defined]
-                    fg_color=TEAL_600,
-                    hover_color=TEAL_700,
-                    text_color=PAPER_0,
-                )
-            else:
-                button.configure(  # type: ignore[attr-defined]
-                    fg_color="transparent",
-                    hover_color=TEAL_50,
-                    text_color=TEAL_600,
-                )
-        except (tk.TclError, AttributeError, ValueError):
-            pass
+    def _open_output(self) -> None:
+        self._open_folder(_optional_path(str(self.vars["out_dir"].get())))  # type: ignore[union-attr]
+
+    def _open_results(self) -> None:
+        # The last run's folder, even if the output field was edited since.
+        self._open_folder(self.last_out_dir)
 
     def _clear_log(self) -> None:
         self.log_box.configure(state="normal")
@@ -3834,18 +2813,8 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
         self.is_running = True
         self.last_out_dir = config.out_dir
         self._close_when_done = False
+        self._begin_run_view(len(preflight.matches))
         self._refresh_action_buttons()
-        self._set_status("status_running")
-        self._set_stage("stage_queued")
-        self._reset_run_status()
-        self._set_open_output_primary(False)
-        self._select_tab("log")
-        if hasattr(self, "stepper"):
-            self.stepper.reset(bool(self.vars["export_roi_table"].get()))  # type: ignore[union-attr]
-        self.progress_bar.configure(progress_color=TEAL_500)
-        self.progress_bar.set(0)
-        # Spec section 7.3: startup is indeterminate until the first real count.
-        self._set_progress_indeterminate()
         self._log("\n[run] Starting HemiSpec standard workflow\n")
         self._log(f"[run] output: {config.out_dir}\n")
         self._log(f"[run] CLI: {workflow_cli_command(state)}\n")
@@ -3854,30 +2823,35 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
         thread.start()
 
     def _refresh_action_buttons(self) -> None:
-        if not hasattr(self, "run_button"):
-            return
-        stopping = self.cancel_event.is_set() and self.is_running
-        # While running, Run reads "Running…" on a quiet teal-50 fill.
+        running = self.is_running
+        stopping = running and self.cancel_event.is_set()
+        if running:
+            run_text = self._t("button_running")
+        elif self._match_count:
+            language = str(self.language_var.get())
+            run_text = self._t("button_run_count").format(scans=scan_count_text(self._match_count, language))
+        else:
+            run_text = self._t("button_run")
         self.run_button.configure(
-            text=self._t("button_running" if self.is_running else "button_run"),
-            state="disabled" if self.is_running else "normal",
-            fg_color=TEAL_50 if self.is_running else TEAL_600,
-            hover_color=TEAL_700,
-            text_color=PAPER_0,
-            text_color_disabled=TEAL_700 if self.is_running else INK_500,
+            text=run_text,
+            state="disabled" if running else "normal",
+            fg_color=HOVER if running else INK,
+            text_color_disabled=INK_SOFT,
         )
         self.stop_button.configure(
             text=self._t("button_stop_requested" if stopping else "button_stop"),
-            state="normal" if self.is_running and not stopping else "disabled",
+            state="normal" if running and not stopping else "disabled",
         )
-        self._refresh_theme_control()
+        set_resting_border(self.stop_button, 2, DANGER_FG if running and not stopping else CONTROL)
+        self._set_settings_locked(running)
+        self._refresh_theme_button()
 
     def _request_stop(self) -> None:
         if not self.is_running:
             return
         self.cancel_event.set()
         self._refresh_action_buttons()
-        self._set_status("status_stopping")
+        self._refresh_run_view()
         self._log(
             "[cancel] Cooperative stop requested. HemiSpec will stop after the current "
             "inference file and skip later stages; cleanup may still finish.\n"
@@ -3902,18 +2876,23 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
 
     def _poll_events(self) -> None:
         self._poll_after_id = None
+        touched = False
         try:
             for _ in range(400):
                 kind, payload = self._events.get_nowait()
                 if kind == "log":
-                    self._handle_output_text(str(payload))
+                    touched = self._read_output_text(str(payload)) or touched
                 elif kind == "finished":
                     result, error = payload  # type: ignore[misc]
                     self._run_finished(result, error)
+                    touched = False
                     if self._closing:
                         return
         except queue.Empty:
             pass
+        if touched:
+            # One redraw per poll, however many lines arrived.
+            self._refresh_run_view()
         if not self._closing:
             try:
                 self._poll_after_id = self.after(80, self._poll_events)
@@ -3921,83 +2900,75 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
                 self._closing = True
 
     def _handle_output_text(self, text: str) -> None:
+        if self._read_output_text(text):
+            self._refresh_run_view()
+
+    def _read_output_text(self, text: str) -> bool:
+        """Log worker output and update the run state; True when it changed."""
+
         self._log(text)
+        changed = False
         for line in text.splitlines():
             update = parse_progress_line(line)
             if update is not None:
                 self._apply_progress(update)
+                changed = True
             elif classify_log_line(line) == LOG_TAG_MODELS:
-                # Spec section 7.3: model download has no reliable counter, so
-                # the bar animates until the next determinate update arrives.
-                self._set_progress_indeterminate()
-
-    def _set_progress_indeterminate(self) -> None:
-        """Spec section 7.3: indeterminate during model download or startup."""
-
-        try:
-            self.progress_bar.configure(mode="indeterminate", progress_color=TEAL_500)
-            self.progress_bar.start()
-            self._progress_indeterminate = True
-        except (tk.TclError, AttributeError):
-            pass
-
-    def _set_progress_determinate(self) -> None:
-        """Stop the animation and return the bar to a real fraction."""
-
-        if not getattr(self, "_progress_indeterminate", False):
-            return
-        try:
-            self.progress_bar.stop()
-            self.progress_bar.configure(mode="determinate")
-        except (tk.TclError, AttributeError):
-            pass
-        self._progress_indeterminate = False
+                self._loading_models = True
+                changed = True
+        return changed
 
     def _apply_progress(self, update: ProgressUpdate) -> None:
-        if update.stage:
-            key = _STAGE_KEYS.get(update.stage)
-            if key is not None:
-                self._set_stage(key, update.detail)
-            self._apply_stepper_stage(update.stage, update)
-            self._run_stage = update.stage
-        if update.current is not None and update.total:
-            self._run_current = update.current
+        self._loading_models = False
+        self._run_stage = update.stage
+        self._run_seen.add(update.stage)
+        finished = finished_count(update)
+        if finished is None or not update.total:
+            self._run_file = ""
+            return
+        self._run_counts[update.stage] = (finished, update.total)
+        if update.stage in SIDE_OF_STEP:
+            # The log knows how many files the run really processes.
             self._run_total = update.total
-        elif update.stage and update.stage in ("merge", "roi", "summary", "classifier", "trt"):
-            # Stage-only lines have no counter; clear the stale per-file counter.
-            self._run_current = None
-            self._run_total = None
-        if update.fraction is not None:
-            # The first real counter update ends the startup animation.
-            self._set_progress_determinate()
-            self.progress_bar.set(update.fraction)
-            self._run_fraction = update.fraction
-        self._refresh_status_line()
+            self._run_file = update.detail.partition(" ")[2]
+        else:
+            # Merge lines name a subject after it is written, not the current one.
+            self._run_file = ""
 
-    # ---------------------------------------------------------- run clock
-    def _reset_run_status(self) -> None:
+    # --------------------------------------------------------------- run view
+    def _begin_run_view(self, total: int) -> None:
+        self._phase = "running"
+        self._run_stage = None
+        self._run_seen = set()
+        self._run_counts = {}
+        self._run_file = ""
+        self._run_total = total
+        self._run_error = ""
+        self._run_result_dir = None
+        self._loading_models = False
+        self._run_steps = self._planned_steps()
+        self._run_disabled = self._disabled_steps()
         self._run_started_at = time.monotonic()
-        self._run_stage = "queued"
-        self._run_current = None
-        self._run_total = None
-        self._run_fraction = 0.0
-        self._set_status_line_override(None)
-        self._refresh_status_line()
+        self._run_clock = 0.0
+        self._refresh_run_view()
         self._schedule_elapsed_tick()
 
+    def _planned_steps(self) -> tuple[str, ...]:
+        extra = (("classifier", "run_classifier"), ("trt", "run_trt"))
+        return RUN_STEPS + tuple(step for step, var in extra if bool(self.vars[var].get()))  # type: ignore[union-attr]
+
+    def _disabled_steps(self) -> set[str]:
+        return set() if bool(self.vars["export_roi_table"].get()) else {"roi"}  # type: ignore[union-attr]
+
     def _schedule_elapsed_tick(self) -> None:
-        if self._elapsed_after_id is not None:
-            try:
-                self.after_cancel(self._elapsed_after_id)
-            except tk.TclError:
-                pass
+        self._stop_elapsed_tick()
         self._elapsed_after_id = self.after(ELAPSED_TICK_MS, self._elapsed_tick)
 
     def _elapsed_tick(self) -> None:
         self._elapsed_after_id = None
         if not self.is_running:
             return
-        self._refresh_status_line()
+        self._refresh_run_view()
         self._schedule_elapsed_tick()
 
     def _stop_elapsed_tick(self) -> None:
@@ -4009,165 +2980,150 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
             self._elapsed_after_id = None
 
     def _elapsed_seconds(self) -> float:
-        if self._run_started_at is None:
-            return 0.0
-        return max(0.0, time.monotonic() - self._run_started_at)
+        if self._phase == "running" and self._run_started_at is not None:
+            self._run_clock = max(0.0, time.monotonic() - self._run_started_at)
+        return self._run_clock
 
-    def _set_status_line_override(self, key: str | None, color: str | None = None) -> None:
-        """Replace the left status-line text with a terminal-state message."""
+    def _refresh_run_view(self) -> None:
+        """Redraw headline, progress, rail and section from the run state."""
 
-        self._status_line_key = key
-        self._status_line_color = INK_700 if color is None else color
-        self._refresh_status_line()
+        phase = self._phase
+        idle = phase == "idle"
+        steps = self._planned_steps() if idle else self._run_steps
+        disabled = self._disabled_steps() if idle else self._run_disabled
+        states = rail_states(steps, None if idle else self._run_stage, phase, self._run_seen, disabled)
+        fractions: dict[str, float | None] = {}
+        if not idle:
+            fractions = {step: done / total for step, (done, total) in self._run_counts.items()}
 
-    def _refresh_status_line(self) -> None:
-        if not hasattr(self, "run_stage_label"):
-            return
-        language = str(self.language_var.get())
-        color = INK_900
-        elapsed = self._elapsed_seconds()
-        if self._status_line_key is not None:
-            # Terminal state: the message replaces the clock so a stopped or
-            # failed run does not read as "0% · 00:45".
-            left = self._t(self._status_line_key)
-            color = self._status_line_color
-            right = ""
-        else:
-            left, right = status_line_text(
-                self._run_stage,
-                self._run_current,
-                self._run_total,
-                self._run_fraction,
-                elapsed,
-                language,
-            )
-            if self._run_started_at is None:
-                right = ""
-        try:
-            self.run_stage_label.configure(text=left, text_color=color)
-            self.run_elapsed_label.configure(text=right)
-        except (tk.TclError, AttributeError, ValueError):
-            pass
+        headline, color = self._headline()
+        progress, progress_color, detail = self._progress_text()
+        self.headline_label.configure(text=headline, text_color=color)
+        self.progress_label.configure(text=progress, text_color=progress_color)
+        self.detail_label.configure(text=detail)
 
-    def _apply_stepper_stage(self, stage: str, update: ProgressUpdate | None = None) -> None:
-        # Spec section 7.3: stage detection uses the existing English log lines;
-        # classifier/TRT validation runs after Summary and gets no extra node.
-        if not hasattr(self, "stepper"):
-            return
-        node = STEPPER_STAGE_TO_NODE.get(stage)
-        if node is None:
-            return
-        if stage in ("classifier", "trt"):
-            roi_enabled = bool(self.vars["export_roi_table"].get())  # type: ignore[union-attr]
-            self.stepper.set_states(
-                {
-                    name: "skipped" if name == "roi" and not roi_enabled else "done"
-                    for name in STEPPER_NODES
-                },
-                {},
-            )
-            return
-        roi_enabled = bool(self.vars["export_roi_table"].get())  # type: ignore[union-attr]
-        if node == "roi" and not roi_enabled:
-            # Spec 7.3 / phase-2 scope: ROI is skipped whenever the table is off.
-            return
-        index = STEPPER_NODES.index(node)
-        states: dict[str, str] = {}
-        for position, name in enumerate(STEPPER_NODES):
-            if name == "roi" and not roi_enabled:
-                states[name] = "skipped"
-            elif position < index:
-                states[name] = "done"
-            elif position == index:
-                states[name] = "active"
-            else:
-                states[name] = "pending"
-        sublabels: dict[str, str] = {}
-        if update is not None and update.current is not None and update.total:
-            sublabels[node] = f"{update.current}/{update.total}"
-        self.stepper.set_states(states, sublabels)
-
-    def _stepper_finished(self, state: str) -> None:
-        if not hasattr(self, "stepper"):
-            return
-        if state == "done":
-            # Spec section 7.3: the ROI node stays "skipped" when the table is off.
-            self.stepper.set_states(
-                {
-                    name: "skipped" if self.stepper.node_state(name) == "skipped" else "done"
-                    for name in STEPPER_NODES
-                },
-                {},
-            )
-        elif state == "error":
-            # Spec section 7.3: the failed stage shows "!" in vermilion; earlier
-            # nodes stay done and later nodes stay pending.
-            current = next(
-                (name for name in STEPPER_NODES if self.stepper.node_state(name) == "active"),
-                None,
-            )
-            if current is None:
-                current = next(
-                    (
-                        name
-                        for name in STEPPER_NODES
-                        if self.stepper.node_state(name) in ("pending", "skipped")
-                    ),
-                    STEPPER_NODES[0],
+        self.rail.set_steps(
+            tuple(
+                RailStep(
+                    step,
+                    self._t(f"stage_{step}"),
+                    self._t(f"short_{step}"),
+                    2.2 if step in SIDE_OF_STEP else 1.2,
+                    SIDE_OF_STEP.get(step, "ink"),
                 )
-            index = STEPPER_NODES.index(current)
-            states = {
-                name: ("done" if position < index else "error" if position == index else "pending")
-                for position, name in enumerate(STEPPER_NODES)
-            }
-            self.stepper.set_states(states, {})
+                for step in steps
+            )
+        )
+        self.rail.set_states(states, fractions)
+        self.section.set_status(
+            self._side_status("left", "r_to_l", states),
+            self._side_status("right", "l_to_r", states),
+            self._t("section_caption"),
+        )
+        self._refresh_results_button()
 
-    def _finish_progress(self, fraction: float, key: str) -> None:
-        # Spec section 7.3: stop the animation and show the terminal state.
-        self._set_progress_determinate()
-        try:
-            self.progress_bar.set(fraction)
-        except (tk.TclError, AttributeError):
-            pass
-        self._run_fraction = fraction
-        self._set_stage(key)
+    def _headline(self) -> tuple[str, str]:
+        language = str(self.language_var.get())
+        step = self._run_stage
+        if self._phase == "idle":
+            if not self._match_count:
+                return self._t("head_choose"), INK
+            return self._t("head_ready").format(scans=scan_count_text(self._match_count, language)), INK
+        if self._phase == "done":
+            clock = format_elapsed(self._elapsed_seconds())
+            scans = scan_count_text(self._run_total, language)
+            return self._t("head_done").format(scans=scans, clock=clock), INK
+        if self._phase == "stopped":
+            return self._t("head_stopped"), INK
+        if self._phase == "failed":
+            name = self._t(f"stage_{step or 'queued'}")
+            finished, total = self._run_counts.get(step or "", (0, 0))
+            if finished < total:
+                text = self._t("head_failed_scan").format(step=name, n=finished + 1, total=total)
+            else:
+                text = self._t("head_failed").format(step=name)
+            return text, DANGER_FG
+        if self.cancel_event.is_set():
+            return self._t("head_closing" if self._close_when_done else "head_stopping"), INK
+        if self._loading_models:
+            return self._t("head_models"), INK
+        return self._t(f"head_{step}" if step else "head_prepare"), INK
+
+    def _progress_text(self) -> tuple[str, str, str]:
+        """Return the progress line, its color, and the quieter line below it."""
+
+        if self._phase == "idle":
+            return self._t("idle_note"), INK_SOFT, ""
+        if self._phase == "done":
+            return self._t("done_note").format(path=self._run_result_dir), INK, ""
+        if self._phase == "failed":
+            return ellipsize(self._run_error, 220), INK, self._t("kept_note")
+        if self._phase == "stopped":
+            return self._t("kept_note"), INK, ""
+        finished, total = self._run_counts.get(self._run_stage or "", (None, None))
+        text = run_progress_text(finished, total, self._elapsed_seconds(), str(self.language_var.get()))
+        if self._run_stage in SIDE_OF_STEP and finished is not None and finished == total:
+            return text, INK, self._t("computing_note")
+        return text, INK, self._t("current_file").format(name=self._run_file) if self._run_file else ""
+
+    def _side_status(self, side: str, step: str, states: dict[str, str]) -> SideStatus:
+        title = self._t(f"side_{side}")
+        note = self._t("side_from_right" if side == "left" else "side_from_left")
+        if self._phase == "idle":
+            return SideStatus(title, note)
+        state = states[step]
+        finished, total = self._run_counts.get(step, (0, self._run_total))
+        if state == "done":
+            finished = total
+        key = {"done": "side_done", "active": "side_active", "error": "side_stopped", "stopped": "side_stopped"}
+        return SideStatus(
+            title,
+            note,
+            self._t(key.get(state, "side_waiting")),
+            f"{finished}/{total}",
+            finished / total if total else 0.0,
+        )
+
+    def _refresh_results_button(self) -> None:
+        # Filled after a successful run; also usable for what a stopped or failed
+        # run left behind.
+        done = self._phase == "done"
+        folder = self.last_out_dir
+        usable = self._phase in ("done", "stopped", "failed") and folder is not None and folder.is_dir()
+        self.results_button.configure(
+            state="normal" if usable else "disabled",
+            fg_color=INK if done else "transparent",
+            hover_color=INK_HOVER if done else HOVER,
+            text_color=ON_INK if done else INK,
+        )
 
     def _run_finished(self, result: BilateralWorkflowResult | None, error: tuple[BaseException, str] | None) -> None:
+        self._elapsed_seconds()  # freeze the clock before the phase changes
         self.is_running = False
         self.cancel_event.clear()
+        self._loading_models = False
         self._stop_elapsed_tick()
-        self._refresh_action_buttons()
-        self._refresh_theme_control()
         if error is not None:
             exc, detail = error
             if isinstance(exc, CancelledError):
-                self._set_status("status_stopped")
-                self._set_status_line_override("status_stopped", INK_700)
-                self._finish_progress(0.0, "stage_idle")
+                self._phase = "stopped"
                 self._log("[stopped] HemiSpec workflow stopped by user.\n")
-                self._close_if_requested()
-                return
-            # Spec section 7.3: no modal on failure. The status line reports it,
-            # the stepper shows the error node, and details go to the log.
-            self._set_status("status_failed")
-            self._set_status_line_override("status_run_failed", VERM_700)
-            self._finish_progress(0.0, "stage_idle")
-            self._stepper_finished("error")
-            try:
-                self.progress_bar.configure(progress_color=VERM_600)
-            except (tk.TclError, AttributeError):
-                pass
-            self._log(f"[error] {exc}\n{detail}\n")
+            else:
+                # No modal on failure: the headline names the failed step and the
+                # log opens with the details.
+                self._phase = "failed"
+                self._run_error = str(exc) or type(exc).__name__
+                self._log(f"[error] {exc}\n{detail}\n")
+                self._select_drawer("log")
+            self._refresh_action_buttons()
+            self._refresh_run_view()
             self._close_if_requested()
             return
         assert result is not None
-        self._set_status("status_done")
-        self._set_summary("summary_done", path=result.hemi_maps_dir)
-        self._finish_progress(1.0, "stage_idle")
-        self._stepper_finished("done")
-        self._run_fraction = 1.0
-        self._set_status_line_override("status_done", SUCCESS_FG)
-        self._set_open_output_primary(True)
+        self._phase = "done"
+        self._run_result_dir = result.hemi_maps_dir
+        self._refresh_action_buttons()
+        self._refresh_run_view()
         self._log("[done] HemiSpec workflow complete\n")
         self._log(f"out_dir: {result.out_dir}\n")
         self._log(f"voxel_maps: {result.hemi_maps_dir}\n")
@@ -4177,7 +3133,7 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
         else:
             self._log(
                 "intermediate_outputs: removed after a successful run. Enable "
-                "'Keep intermediate reconstructions, direction metrics, and combined maps' "
+                "'Keep intermediate files' "
                 "to retain intermediate/recon, direction_metrics, and combined_maps.\n"
             )
         self._log(f"subject_summary_csv: {result.subject_summary_csv}\n")
@@ -4209,8 +3165,12 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
             self._t("dialog_close_body"),
             parent=self,
         ):
+            if not self.is_running:
+                # The run ended while the question was open.
+                self._closing = True
+                self.destroy()
+                return
             self._close_when_done = True
-            self._set_status("status_closing")
             self._request_stop()
             self._log("[close] Close requested; HemiSpec will close after the current file and cleanup.\n")
 
@@ -4263,10 +3223,10 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
         if textbox is None:
             return
         try:
-            textbox.tag_configure(LOG_TAG_DEFAULT, foreground=INK_700)
-            textbox.tag_configure(LOG_TAG_MODELS, foreground=TEAL_600)
+            textbox.tag_configure(LOG_TAG_DEFAULT, foreground=INK)
+            textbox.tag_configure(LOG_TAG_MODELS, foreground=LEFT_TEXT)
             textbox.tag_configure(LOG_TAG_WARNING, foreground=WARNING_FG)
-            textbox.tag_configure(LOG_TAG_ERROR, foreground=VERM_700)
+            textbox.tag_configure(LOG_TAG_ERROR, foreground=DANGER_FG)
         except tk.TclError:
             return
         self._refresh_log_tag_fonts()
@@ -4290,7 +3250,7 @@ class HemiSpecGui(ctk.CTk if ctk is not None else tk.Tk):  # type: ignore[misc]
         self._log_bold_font = bold
         bold_kwargs = {"font": bold} if bold is not None else {}
         try:
-            textbox.tag_configure(LOG_TAG_WORKFLOW, foreground=TEAL_700, **bold_kwargs)
+            textbox.tag_configure(LOG_TAG_WORKFLOW, foreground=INK, **bold_kwargs)
             textbox.tag_configure(LOG_TAG_SUCCESS, foreground=SUCCESS_FG, **bold_kwargs)
         except tk.TclError:
             pass

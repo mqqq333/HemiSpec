@@ -56,6 +56,7 @@ classifier = [
 ]
 gui = [
   "customtkinter>=5.2",
+  "Pillow>=10",
 ]
 dev = [
   "pytest>=7",
@@ -80,6 +81,8 @@ hemispec = [
   "resources/preprocess/*.sh",
   "resources/gui/*.png",
   "resources/gui/*.ico",
+  "resources/gui/*.npz",
+  "resources/gui/*.txt",
 ]
 
 [tool.pytest.ini_options]

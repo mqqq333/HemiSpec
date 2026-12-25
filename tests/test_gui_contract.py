@@ -6,6 +6,7 @@ import pytest
 
 import hemispec.cli as cli
 import hemispec.gui as gui_module
+import hemispec.gui_stage as gui_stage_module
 from hemispec.gui import (
     ENCAPSULATED_DEFAULTS,
     LOG_TAG_DEFAULT,
@@ -19,10 +20,12 @@ from hemispec.gui import (
     WORKFLOW_VISIBLE_FIELDS,
     HemiSpecGui,
     NoInputFilesError,
-    ProgressUpdate,
     build_runtime_asset_status,
     classify_log_line,
+    environment_note,
     find_matching_inputs,
+    finished_count,
+    fit_ui_scale,
     fit_window_geometry,
     format_elapsed,
     format_percent,
@@ -34,15 +37,15 @@ from hemispec.gui import (
     parse_progress_line,
     parse_stage_line,
     preflight_workflow_state,
+    rail_states,
+    run_progress_text,
     runtime_mode_display,
     runtime_mode_label,
     runtime_status_display,
     safe_match_count,
+    scan_count_text,
     should_autoscroll,
-    stage_detail_display,
     stage_display,
-    status_line_text,
-    status_stage_text,
     workflow_cli_command,
 )
 
@@ -318,20 +321,23 @@ def test_progress_parser_reads_workflow_stage_and_merge_counter() -> None:
 
 
 def test_stage_display_is_bilingual() -> None:
-    assert stage_display("classifier", "en") == "Classifier validation"
-    assert stage_display("classifier", "zh") == "分类器验证"
+    assert stage_display("classifier", "en") == "Classifier"
+    assert stage_display("classifier", "zh") == "分类器"
 
 
-def test_find_matching_inputs_is_recursive_and_file_only(tmp_path: Path) -> None:
+def test_find_matching_inputs_matches_what_inference_processes(tmp_path: Path) -> None:
+    from hemispec.io import list_from_glob
+
     nested = tmp_path / "sub-001" / "derivatives"
     nested.mkdir(parents=True)
-    first = nested / "sub-001_GM_masked.nii.gz"
-    first.write_bytes(b"nifti")
-    (nested / "notes.txt").write_text("not an input")
+    for folder in (tmp_path, tmp_path / "sub-001", nested):
+        (folder / "sub-001_GM_masked.nii.gz").write_bytes(b"nifti")
+        (folder / "notes.txt").write_text("not an input")
 
-    matches = find_matching_inputs(str(tmp_path / "**" / "*_GM_masked.nii.gz"))
-
-    assert matches == (first,)
+    for pattern in ("*_GM_masked.nii.gz", "*/*_GM_masked.nii.gz", "**/*_GM_masked.nii.gz"):
+        matches = find_matching_inputs(str(tmp_path / pattern))
+        assert matches == tuple(list_from_glob(str(tmp_path / pattern)))
+        assert len(matches) == 1
 
 
 def test_output_dir_is_nonempty_only_for_existing_entries(tmp_path: Path) -> None:
@@ -421,21 +427,29 @@ def test_window_geometry_clamps_to_small_work_area() -> None:
     assert y + round(height * 2.0) <= 680
 
 
-def test_window_minsize_allows_single_column_layout_at_100_and_200_percent() -> None:
-    # Spec 7.1/7.2: minsize width min(900, workW-32) must stay below the 1060
-    # logical breakpoint so the single-column layout is reachable by resizing.
-    from hemispec.gui import RESPONSIVE_BREAKPOINT
-
+def test_window_minsize_keeps_both_columns_at_100_and_200_percent() -> None:
+    needed = gui_module.PANEL_WIDTH + gui_module.STAGE_MIN_WIDTH
     for scaling in (1.0, 2.0):
         width, height, _x, _y, min_width, min_height = fit_window_geometry(
             (0, 0, 1920, 1080), scaling
         )
         assert min_width == 900
-        assert min_width < RESPONSIVE_BREAKPOINT
-        # At 200% the logical work height is 540, so the spec formula gives
+        assert min_width >= needed
+        # At 200% the logical work height is 540, so the formula gives
         # min(560, 540-32) = 508; at 100% it is the full 560.
         assert min_height == (560 if scaling == 1.0 else 508)
         assert min_width <= width and min_height <= height
+
+
+def test_ui_scale_shrinks_only_when_the_work_area_is_too_small() -> None:
+    assert fit_ui_scale((0, 0, 1920, 1040), 1.0) == 1.0
+    assert fit_ui_scale((0, 0, 1920, 1040), 2.0) == 1.0
+    # 1366x728 at 200% is 683x364 logical, too small for two columns.
+    scale = fit_ui_scale((0, 0, 1366, 728), 2.0)
+    assert scale == pytest.approx(683 / gui_module.MIN_WORK_AREA[0])
+    _w, _h, _x, _y, min_width, _min_height = fit_window_geometry((0, 0, 1366, 728), 2.0 * scale)
+    assert min_width == 900
+    assert fit_ui_scale((0, 0, 200, 100), 2.0) == 0.6
 
 
 def test_window_default_size_matches_spec_caps() -> None:
@@ -467,48 +481,94 @@ def test_runtime_display_translates_mode_status_and_guidance(monkeypatch, tmp_pa
     assert "默认安装" in runtime_status_display(dgn, "zh")[1]
 
 
-def test_stage_detail_display_translates_prefix_only() -> None:
-    assert stage_detail_display("done sub-001_GM_masked.nii.gz", "zh") == "完成 sub-001_GM_masked.nii.gz"
-    assert stage_detail_display("done sub-001_GM_masked.nii.gz", "en") == "done sub-001_GM_masked.nii.gz"
+def test_progress_line_names_the_scope_of_the_percentage() -> None:
+    assert run_progress_text(12, 24, 192, "en") == "12 of 24 · 50% of this step · 03:12 elapsed"
+    assert run_progress_text(12, 24, 192, "zh") == "已完成 12/24 · 本步骤 50% · 已用 03:12"
+    # Steps without a counter show the clock only, never an invented percentage.
+    assert run_progress_text(None, None, 192, "en") == "03:12 elapsed"
 
 
-def test_status_line_formats_stage_counts_percent_and_clock() -> None:
-    # Spec section 7.2: "R→L 12/24" on the left and "50% · 03:12" on the right.
-    left, right = status_line_text("r_to_l", 12, 24, 0.5, 192, "en")
-    assert left == "R→L 12/24"
-    assert right == "50% · 03:12"
-
-    assert status_stage_text("l_to_r", 3, 12, "zh") == "左→右 3/12"
-    assert status_stage_text("merge", None, None, "en") == "Merge"
-    assert status_stage_text("summary", None, None, "zh") == "汇总"
+def test_a_started_file_is_not_counted_as_finished() -> None:
+    started = parse_progress_line("[infer] R_to_L 13/24 start sub-013.nii.gz")
+    done = parse_progress_line("[infer] R_to_L 13/24 done sub-013.nii.gz")
+    merged = parse_progress_line("[merge] 7/24 sub-007")
+    stage_only = parse_progress_line("[workflow] Writing subject metric summary")
+    assert [finished_count(update) for update in (started, done, merged, stage_only)] == [12, 13, 7, None]
 
 
-def test_status_line_uses_spec_validation_copy() -> None:
-    assert status_stage_text("classifier", None, None, "en") == "Validating classifier…"
-    assert status_stage_text("classifier", None, None, "zh") == "正在验证分类器…"
-    assert (
-        status_stage_text("trt", None, None, "en")
-        == "Validating test–retest reliability…"
-    )
-    assert status_stage_text("trt", None, None, "zh") == "正在验证重测信度…"
+def test_rail_states_follow_the_log() -> None:
+    steps = gui_module.RUN_STEPS
+    assert steps == ("l_to_r", "r_to_l", "merge", "roi", "summary")
+
+    def states(*args) -> list[str]:
+        return list(rail_states(steps, *args).values())
+
+    pending = ["pending"] * 5
+    assert states(None, "idle", set(), set()) == pending
+    assert states(None, "running", set(), set()) == pending
+    assert states("r_to_l", "running", {"l_to_r", "r_to_l"}, set()) == [
+        "done", "active", "pending", "pending", "pending",
+    ]
+    assert states("r_to_l", "failed", {"l_to_r", "r_to_l"}, {"roi"}) == [
+        "done", "error", "pending", "skipped", "pending",
+    ]
+    assert states("l_to_r", "stopped", {"l_to_r"}, set())[0] == "stopped"
+    # The ROI step was enabled but the log never reported it (no atlas).
+    seen = {"l_to_r", "r_to_l", "merge", "summary"}
+    assert states("summary", "running", seen, set()) == ["done", "done", "done", "skipped", "active"]
+    assert states("summary", "done", seen, set()) == ["done", "done", "done", "skipped", "done"]
+
+
+def test_environment_note_reports_the_most_serious_problem() -> None:
+    ready = {"torch": "ready", "dgn": "ready", "atlas": "ready", "classifier": "optional"}
+
+    def note(states=ready, atlas_found=True, roi_enabled=True, classifier_required=False):
+        return environment_note(
+            states, atlas_found=atlas_found, roi_enabled=roi_enabled, classifier_required=classifier_required
+        )
+
+    assert note() == ("env_ready", "success")
+    assert note(atlas_found=False) == ("env_no_atlas", "warning")
+    assert note(atlas_found=False, roi_enabled=False) == ("env_ready", "success")
+    assert note(atlas_found=False, classifier_required=True) == ("env_classifier_atlas", "danger")
+    assert note({**ready, "dgn": "partial"}, atlas_found=False) == ("env_no_models", "warning")
+    assert note({**ready, "dgn": "missing", "torch": "missing"}) == ("env_no_torch", "danger")
+
+
+def test_every_translation_has_both_languages_and_matching_fields() -> None:
+    import string
+
+    def fields_of(text: str) -> set[str]:
+        return {name for _, name, _, _ in string.Formatter().parse(text) if name}
+
+    for key, (english, chinese) in gui_module.TRANSLATIONS.items():
+        assert english and chinese, key
+        assert fields_of(english) == fields_of(chinese), key
+    source = Path(gui_module.__file__).read_text(encoding="utf-8")
+    for step in gui_module.RUN_STEPS + gui_module.OPTIONAL_STEPS:
+        for prefix in ("head", "stage", "short"):
+            assert f"{prefix}_{step}" in gui_module.TRANSLATIONS
+    assert "input_placeholder" not in source
 
 
 def test_clock_and_percent_formatting() -> None:
     assert format_elapsed(0) == "00:00"
     assert format_elapsed(72.9) == "01:12"
-    assert format_elapsed(3600) == "60:00"
+    assert format_elapsed(3600) == "1:00:00"
     assert format_elapsed(-5) == "00:00"
     assert format_percent(None) == "0%"
     assert format_percent(0.504) == "50%"
     assert format_percent(1.0) == "100%"
     assert format_percent(2.0) == "100%"
+    assert (scan_count_text(1), scan_count_text(24)) == ("1 scan", "24 scans")
 
 
-def test_match_count_display_is_bilingual_and_colored() -> None:
-    assert match_count_display(24, "en") == ("24 files found", "#276B43")
-    assert match_count_display(24, "zh") == ("找到 24 个文件", "#276B43")
-    assert match_count_display(0, "en") == ("No matching files", "#84251D")
-    assert match_count_display(None, "zh") == ("没有匹配的文件", "#84251D")
+def test_match_count_display_is_bilingual_with_a_symbol_and_color() -> None:
+    good, bad = gui_module.THEME_LIGHT.success_fg, gui_module.THEME_LIGHT.warning_fg
+    assert match_count_display(24, "en") == ("✓ 24 files found", good)
+    assert match_count_display(24, "zh") == ("✓ 找到 24 个文件", good)
+    assert match_count_display(0, "en") == ("! No matching files", bad)
+    assert match_count_display(None, "zh") == ("! 没有匹配的文件", bad)
 
 
 def test_safe_match_count_counts_fake_gm_files(tmp_path: Path) -> None:
@@ -572,6 +632,25 @@ def _make_gui() -> HemiSpecGui:
     app.language_var.set("en")
     app._apply_language()
     return app
+
+
+def _start(app: HemiSpecGui, total: int = 24) -> None:
+    """Put the window into the running state without a worker thread."""
+
+    app.is_running = True
+    app.cancel_event.clear()
+    app._begin_run_view(total)
+    app._refresh_action_buttons()
+
+
+def _feed_until_scan_13(app: HemiSpecGui) -> None:
+    app._handle_output_text(
+        "[workflow] Running L_to_R inference and metrics\n"
+        "[infer] L_to_R 24/24 done sub-024_GM_masked_PRED_LR_full.nii.gz\n"
+        "[workflow] Running R_to_L inference and metrics\n"
+        "[infer] R_to_L 12/24 done sub-012_GM_masked_PRED_LR_full.nii.gz\n"
+        "[infer] R_to_L 13/24 start sub-013_GM_masked.nii.gz\n"
+    )
 
 
 @pytest.mark.gui
@@ -679,41 +758,228 @@ def test_missing_inputs_still_blocks_run(tmp_path: Path, monkeypatch) -> None:
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_failure_shows_status_line_without_modal(monkeypatch) -> None:
+
+def test_failure_names_the_step_and_opens_the_log_without_modal(tmp_path: Path, monkeypatch) -> None:
     shown: list[str] = []
-    monkeypatch.setattr(
-        gui_module.messagebox, "showerror", lambda *a, **k: shown.append("error")
-    )
-    monkeypatch.setattr(
-        gui_module.messagebox, "showinfo", lambda *a, **k: shown.append("info")
-    )
-    monkeypatch.setattr(
-        gui_module.messagebox, "showwarning", lambda *a, **k: shown.append("warning")
-    )
+    for name in ("showerror", "showinfo", "showwarning"):
+        monkeypatch.setattr(gui_module.messagebox, name, lambda *a, **k: shown.append("modal"))
     app = _make_gui()
     try:
-        app.is_running = True
+        app.last_out_dir = tmp_path
+        _start(app)
+        _feed_until_scan_13(app)
         app._run_finished(None, (RuntimeError("boom"), "Traceback: boom"))
-        # Spec 7.3: no modal; status line and stepper report the failure.
         assert shown == []
-        assert app.run_stage_label.cget("text") == "Run failed — see log"
-        assert app.stepper.node_state("l_to_r") == "error"
-        assert "boom" in app.log_box.get("1.0", "end-1c")
+        assert app.headline_label.cget("text") == "Run failed at: Left hemisphere, scan 13 of 24"
+        assert app.headline_label.cget("text_color") == gui_module.DANGER_FG
+        assert app.progress_label.cget("text") == "boom"
+        assert [app.rail.state(step) for step in gui_module.RUN_STEPS] == [
+            "done", "error", "pending", "pending", "pending",
+        ]
+        assert app.section._left.count == "12/24"
+        assert app.section._left.state == "Stopped here"
+        assert "Traceback: boom" in app.log_box.get("1.0", "end-1c")
+        assert app._active_drawer == "log"
+        # What the run left behind stays reachable, and a new run is possible.
+        assert str(app.results_button.cget("state")) == "normal"
+        assert str(app.run_button.cget("state")) == "normal"
     finally:
         app.destroy()
 
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_status_line_updates_from_progress(monkeypatch) -> None:
+
+def test_failure_before_the_first_step_names_the_preparation() -> None:
     app = _make_gui()
     try:
-        app._run_started_at = 0.0
-        app._run_fraction = 0.0
+        _start(app)
+        app._run_finished(None, (RuntimeError(""), "Traceback"))
+        assert app.headline_label.cget("text") == "Run failed at: Preparation"
+        assert app.progress_label.cget("text") == "RuntimeError"
+        assert app.rail.state("l_to_r") == "pending"
+    finally:
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+
+def test_run_view_follows_the_log(monkeypatch) -> None:
+    app = _make_gui()
+    try:
+        _start(app)
         monkeypatch.setattr(app, "_elapsed_seconds", lambda: 192.0)
-        app._apply_progress(ProgressUpdate(stage="r_to_l", current=12, total=24))
-        assert app.run_stage_label.cget("text") == "R→L 12/24"
-        assert app.run_elapsed_label.cget("text") == "50% · 03:12"
+        assert app.headline_label.cget("text") == "Preparing the run"
+        _feed_until_scan_13(app)
+        # L→R fills the right hemisphere first; R→L then fills the left one.
+        assert app.headline_label.cget("text") == "Reconstructing the left hemisphere"
+        assert app.progress_label.cget("text") == "12 of 24 · 50% of this step · 03:12 elapsed"
+        assert app.detail_label.cget("text") == "Current file: sub-013_GM_masked.nii.gz"
+        assert (app.section._right.count, app.section._right.fraction) == ("24/24", 1.0)
+        assert (app.section._left.count, app.section._left.fraction) == ("12/24", 0.5)
+        assert app.rail.fraction("r_to_l") == 0.5
+        assert app._run_seen == {"l_to_r", "r_to_l"}
+
+        app._handle_output_text("[infer] R_to_L 24/24 done sub-024.nii.gz\n")
+        assert app.detail_label.cget("text") == "Computing ANS and RNS for this hemisphere"
+        app._handle_output_text("[workflow] Merging bilateral subject maps\n")
+        # A full section is not a finished run: the merge step is still active.
+        assert app.section._left.fraction == app.section._right.fraction == 1.0
+        assert app.headline_label.cget("text") == "Merging both hemispheres"
+        assert app.rail.state("merge") == "active"
+        assert app.progress_label.cget("text") == "03:12 elapsed"
+    finally:
+        app.is_running = False
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+
+def test_stop_and_finish_states(tmp_path: Path) -> None:
+    from concurrent.futures import CancelledError
+    from types import SimpleNamespace
+
+    app = _make_gui()
+    try:
+        app.last_out_dir = tmp_path
+        _start(app)
+        _feed_until_scan_13(app)
+        app._stop_clicked()
+        assert app.headline_label.cget("text") == "Stopping after the current file"
+        assert app.stop_button.cget("text") == "Stopping…"
+        assert str(app.stop_button.cget("state")) == "disabled"
+        app._run_finished(None, (CancelledError(), ""))
+        assert app.headline_label.cget("text") == "Run stopped"
+        assert app.rail.state("r_to_l") == "stopped"
+        assert app._active_drawer is None
+
+        _start(app)
+        _feed_until_scan_13(app)
+        app._handle_output_text(
+            "[infer] R_to_L 24/24 done sub-024.nii.gz\n[workflow] Merging bilateral subject maps\n"
+            "[workflow] Writing subject metric summary\n"
+        )
+        result = SimpleNamespace(
+            out_dir=tmp_path, hemi_maps_dir=tmp_path / "voxel_maps", subject_summary_csv=tmp_path / "s.csv",
+            roi_csv=None, roi_wide_csv=None, classifier=None, trt=None,
+        )
+        app._run_finished(result, None)
+        assert app.headline_label.cget("text") == "Finished 24 scans in 00:00"
+        assert str(tmp_path / "voxel_maps") in app.progress_label.cget("text")
+        assert [app.rail.state(step) for step in gui_module.RUN_STEPS] == [
+            "done", "done", "done", "skipped", "done",
+        ]
+        assert app.results_button.cget("fg_color") == gui_module.INK
+        # Choosing other inputs clears the finished run from the headline.
+        app.vars["input_glob"].set(str(tmp_path / "none" / "*.nii.gz"))
+        app._refresh_match_count()
+        assert app.headline_label.cget("text") == "Choose gray-matter maps to start"
+    finally:
+        app.is_running = False
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+
+def test_counts_come_from_the_log_not_from_the_preflight() -> None:
+    app = _make_gui()
+    try:
+        _start(app, total=3)
+        assert app.section._right.count == "0/3"
+        app._handle_output_text("[infer] L_to_R 2/2 done sub-002.nii.gz\n")
+        assert (app.section._right.count, app.section._left.count) == ("2/2", "0/2")
+        app._phase = "done"
+        assert app._headline()[0].startswith("Finished 2 scans")
+        app._phase = "running"
+        app._handle_output_text("[merge] 1/2 sub-001\n")
+        assert app.detail_label.cget("text") == ""
+    finally:
+        app.is_running = False
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_close_works_when_the_run_ends_during_the_question(monkeypatch) -> None:
+    app = _make_gui()
+    destroyed: list[bool] = []
+
+    def answer(*_args: object, **_kwargs: object) -> bool:
+        app.is_running = False  # the run finishes while the dialog is open
+        return True
+
+    monkeypatch.setattr(gui_module.messagebox, "askyesno", answer)
+    try:
+        app.is_running = True
+        monkeypatch.setattr(app, "destroy", lambda: destroyed.append(True))
+        app._on_close()
+        assert destroyed == [True]
+    finally:
+        monkeypatch.undo()
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_stop_button_keeps_its_focus_ring_and_resting_border() -> None:
+    app = _make_gui()
+    try:
+        stop = app.stop_button
+        focus_in, focus_out = getattr(stop, "_hemispec_keyboard_focus")
+        focus_in()
+        assert stop.cget("border_color") == gui_module.FOCUS
+        _start(app)
+        assert stop.cget("border_color") == gui_module.FOCUS
+        focus_out()
+        assert stop.cget("border_color") == gui_module.DANGER_FG
+        focus_in()
+        app._stop_clicked()
+        focus_out()
+        assert stop.cget("border_color") == gui_module.CONTROL
+    finally:
+        app.is_running = False
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_settings_are_locked_while_running() -> None:
+    app = _make_gui()
+    try:
+        _start(app)
+        assert str(app.input_entry.cget("state")) == "disabled"
+        assert str(app.output_browse_button.cget("state")) == "disabled"
+        before = app.vars["run_trt"].get()
+        for toggle in app._toggles:
+            toggle.toggle()
+        assert app.vars["run_trt"].get() == before
+        app.is_running = False
+        app._refresh_action_buttons()
+        assert str(app.input_entry.cget("state")) == "normal"
+    finally:
+        app.is_running = False
+        app.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+
+def test_classifier_and_roi_switches_stay_consistent() -> None:
+    app = _make_gui()
+    try:
+        app.vars["export_roi_table"].set(False)
+        app._roi_toggled()
+        assert app.atlas_label.winfo_manager() == ""
+        app.vars["run_classifier"].set(True)
+        app._sync_classifier_state()
+        assert app.vars["export_roi_table"].get() is True
+        assert app.atlas_label.winfo_manager() == "grid"
+        app.vars["export_roi_table"].set(False)
+        app._roi_toggled()
+        assert app.vars["run_classifier"].get() is False
     finally:
         app.destroy()
 
@@ -729,7 +995,11 @@ def test_copy_feedback_reverts_after_delay(monkeypatch) -> None:
         assert app.copy_button.cget("text") == "Copied ✓"
         # Simulate the 1.5s timer firing.
         app._revert_copy_feedback()
-        assert app.copy_button.cget("text") == "Copy"
+        assert app.copy_button.cget("text") == "Copy command"
+        app._copy_log()
+        assert app.log_copy_button.cget("text") == "Copied ✓"
+        app._revert_copy_feedback()
+        assert app.log_copy_button.cget("text") == "Copy log"
     finally:
         app.destroy()
 
@@ -768,12 +1038,12 @@ def test_log_tags_exist_and_are_applied_per_line() -> None:
             LOG_TAG_ERROR,
             LOG_TAG_SUCCESS,
         }.issubset(configured)
-        assert textbox.tag_cget(LOG_TAG_WORKFLOW, "foreground") == "#0A5957"
-        assert textbox.tag_cget(LOG_TAG_MODELS, "foreground") == "#0D6F6D"
-        assert textbox.tag_cget(LOG_TAG_WARNING, "foreground") == "#8A5508"
-        assert textbox.tag_cget(LOG_TAG_ERROR, "foreground") == "#84251D"
-        assert textbox.tag_cget(LOG_TAG_SUCCESS, "foreground") == "#276B43"
-        assert textbox.tag_cget(LOG_TAG_DEFAULT, "foreground") == "#323B3D"
+        assert textbox.tag_cget(LOG_TAG_WORKFLOW, "foreground") == gui_module.THEME_LIGHT.ink
+        assert textbox.tag_cget(LOG_TAG_MODELS, "foreground") == gui_module.THEME_LIGHT.left_text
+        assert textbox.tag_cget(LOG_TAG_WARNING, "foreground") == gui_module.THEME_LIGHT.warning_fg
+        assert textbox.tag_cget(LOG_TAG_ERROR, "foreground") == gui_module.THEME_LIGHT.danger_fg
+        assert textbox.tag_cget(LOG_TAG_SUCCESS, "foreground") == gui_module.THEME_LIGHT.success_fg
+        assert textbox.tag_cget(LOG_TAG_DEFAULT, "foreground") == gui_module.THEME_LIGHT.ink
         assert textbox.tag_cget(LOG_TAG_WORKFLOW, "font")
         assert textbox.tag_cget(LOG_TAG_SUCCESS, "font")
 
@@ -804,27 +1074,27 @@ def test_log_tags_exist_and_are_applied_per_line() -> None:
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_progress_is_indeterminate_at_startup_and_on_model_download() -> None:
-    # Spec 7.3: indeterminate during model download or startup; the first
-    # determinate counter update stops the animation.
+
+def test_rail_animates_only_while_the_step_has_no_counter() -> None:
     app = _make_gui()
     try:
-        app._set_progress_indeterminate()
-        assert app.progress_bar._mode == "indeterminate"
-        assert app.progress_bar._loop_running is True
+        _start(app)
+        assert app.rail.is_animating() is False
         app._handle_output_text("[models] downloading asset -> target\n")
-        assert app.progress_bar._mode == "indeterminate"
+        assert app.headline_label.cget("text") == "Preparing the models"
+        app._handle_output_text("[workflow] Running L_to_R inference and metrics\n")
+        assert app.rail.is_animating() is True
         app._handle_output_text("[infer] L_to_R 1/8 start sub-001\n")
-        assert app.progress_bar._mode == "determinate"
-        assert app.progress_bar._loop_running is False
-        assert app.progress_bar._determinate_value == pytest.approx(0.125)
-        # Finish stops the animation and shows the terminal fraction.
-        app._set_progress_indeterminate()
-        app._finish_progress(1.0, "stage_idle")
-        assert app.progress_bar._mode == "determinate"
-        assert app.progress_bar._loop_running is False
-        assert app.progress_bar._determinate_value == pytest.approx(1.0)
+        assert app.rail.is_animating() is False
+        assert app.rail.fraction("l_to_r") == 0.0
+        app._handle_output_text("[infer] L_to_R 1/8 done sub-001\n")
+        assert app.rail.fraction("l_to_r") == pytest.approx(0.125)
+        app._handle_output_text("[workflow] Writing subject metric summary\n")
+        assert app.rail.is_animating() is True
+        app._run_finished(None, (RuntimeError("boom"), ""))
+        assert app.rail.is_animating() is False
     finally:
+        app.is_running = False
         app.destroy()
 
 
@@ -844,8 +1114,13 @@ def test_action_buttons_are_keyboard_reachable() -> None:
             app.copy_button,
             app.refresh_button,
             app.log_copy_button,
-            app.log_open_button,
+            app.results_button,
             app.clear_button,
+            app.atlas_button,
+            app.env_button,
+            app.theme_button,
+            app._drawer_buttons["log"],
+            app._drawer_buttons["cli"],
             app._language_buttons["zh"],
             app._language_buttons["en"],
         )
@@ -880,19 +1155,30 @@ def test_action_buttons_are_keyboard_reachable() -> None:
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_output_row_and_log_toolbar_button_copy() -> None:
-    # Spec 7.2/7.4: the output row says "Open"/"打开"; the log toolbar keeps
-    # "Open output"/"打开输出".
+
+def test_open_buttons_are_bilingual_and_target_the_right_folder(tmp_path: Path, monkeypatch) -> None:
+    opened: list[Path] = []
+    monkeypatch.setattr(gui_module, "_open_path", lambda path: opened.append(path))
     app = _make_gui()
     try:
-        assert app.open_button.cget("text") == "Open"
-        assert app.log_open_button.cget("text") == "Open output"
+        assert (app.open_button.cget("text"), app.results_button.cget("text")) == ("Open", "Open results")
         app.language_var.set("zh")
         app._apply_language()
-        assert app.open_button.cget("text") == "打开"
-        assert app.log_open_button.cget("text") == "打开输出"
+        assert (app.open_button.cget("text"), app.results_button.cget("text")) == ("打开", "打开结果")
+
+        run_dir, next_dir = tmp_path / "run", tmp_path / "next"
+        run_dir.mkdir()
+        app.last_out_dir = run_dir
+        app.vars["out_dir"].set(str(next_dir))
+        app._open_output()
+        assert opened == []  # the folder does not exist yet
+        next_dir.mkdir()
+        app._open_output()
+        app._open_results()
+        assert opened == [next_dir, run_dir]
     finally:
         app.destroy()
+
 
 _THEME_META_FIELDS = {"id", "name_en", "name_zh", "appearance"}
 
@@ -905,11 +1191,8 @@ def _theme_color_fields():
     return [f.name for f in dataclasses.fields(g.Theme) if f.name not in _THEME_META_FIELDS]
 
 
-def test_default_theme_is_cool_teal():
-    from hemispec import gui as g
-
-    assert g.DEFAULT_THEME == "cool_teal"
-    assert g.DEFAULT_THEME in g.THEMES
+def test_default_theme_is_light():
+    assert gui_module.DEFAULT_THEME == "light"
 
 
 def test_theme_colors_are_hex():
@@ -925,8 +1208,8 @@ def test_theme_colors_are_hex():
 def test_module_color_constants_mirror_default_theme():
     from hemispec import gui as g
 
-    theme = g.THEMES["cool_teal"]
-    mirrored = [n for n in _theme_color_fields() if n not in {"danger_text", "highlight"}]
+    theme = g.THEMES["light"]
+    mirrored = _theme_color_fields()
     assert mirrored
     for name in mirrored:
         assert getattr(g, name.upper()) == getattr(theme, name), name
@@ -939,34 +1222,40 @@ def test_hex_literals_only_in_theme_registry():
     from hemispec import gui as g
 
     lines = Path(g.__file__).read_text(encoding="utf-8").splitlines()
-    start = next(i for i, line in enumerate(lines) if "THEME_COOL_TEAL = Theme(" in line)
+    start = next(i for i, line in enumerate(lines) if "THEME_LIGHT = Theme(" in line)
     end = next(i for i, line in enumerate(lines) if line.startswith("THEMES: dict[str, Theme]"))
     for i, line in enumerate(lines):
         if re.search(r"#[0-9A-Fa-f]{6}\b", line):
             assert start < i < end, (i + 1, line)
+
+
 _THEME_TEXT_PAIRS = [
-    (fg, bg)
-    for fg in ("ink_900", "ink_700", "ink_600", "ink_500")
-    for bg in ("paper_0", "paper_50", "paper_100", "log_bg")
+    (fg, bg) for fg in ("ink", "ink_soft") for bg in ("stage", "panel", "field", "hover", "log_bg")
 ] + [
-    ("paper_0", "teal_600"),
-    ("teal_700", "teal_50"),
-    ("teal_700", "paper_0"),
-    ("teal_700", "log_bg"),
-    ("teal_600", "log_bg"),
-    ("warning_fg", "log_bg"),
-    ("verm_700", "log_bg"),
+    ("on_ink", "ink"),
+    ("on_ink", "ink_hover"),
+    ("left_text", "stage"),
+    ("left_text", "log_bg"),
+    ("right_text", "stage"),
+    ("success_fg", "panel"),
     ("success_fg", "log_bg"),
-    ("verm_600", "paper_0"),
-    ("danger_text", "paper_0"),
-    ("success_fg", "paper_0"),
-    ("verm_700", "paper_0"),
-    ("success_fg", "success_bg"),
-    ("warning_fg", "warning_bg"),
-    ("ink_600", "paper_200"),
+    ("warning_fg", "panel"),
+    ("warning_fg", "log_bg"),
+    ("danger_fg", "stage"),
+    ("danger_fg", "panel"),
+    ("danger_fg", "log_bg"),
 ]
-# Status dots (success/warning/verm accents) are exempt: they are always paired with a word.
-_THEME_MARK_PAIRS = [(mark, "paper_0") for mark in ("line_400", "control_off", "teal_500", "highlight")]
+# Borders, switches, focus rings and the stained cells against their background.
+_THEME_MARK_PAIRS = [
+    ("control", "panel"),
+    ("control", "field"),
+    ("focus", "panel"),
+    ("focus", "stage"),
+    ("left_dye", "stage"),
+    ("left_dye_deep", "stage"),
+    ("right_dye", "stage"),
+    ("right_dye_deep", "stage"),
+]
 
 
 def _contrast_ratio(a, b):
@@ -981,17 +1270,9 @@ def _contrast_ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-def test_all_four_themes_registered():
-    from hemispec import gui as g
-
-    assert list(g.THEMES) == ["cool_teal", "cool_cyan", "ink_night", "graphite_bronze"]
-    names = {tid: (t.name_en, t.name_zh, t.appearance) for tid, t in g.THEMES.items()}
-    assert names == {
-        "cool_teal": ("Cool Teal", "冷白·青", "light"),
-        "cool_cyan": ("Cool Cyan", "冷白·电青", "light"),
-        "ink_night": ("Ink Night", "墨夜·青朱", "dark"),
-        "graphite_bronze": ("Graphite Bronze", "石墨·青铜", "dark"),
-    }
+def test_light_and_dark_themes_registered():
+    names = {tid: (t.name_en, t.name_zh, t.appearance) for tid, t in gui_module.THEMES.items()}
+    assert names == {"light": ("Light", "浅色", "light"), "dark": ("Dark", "深色", "dark")}
 
 
 def test_theme_text_contrast():
@@ -1018,9 +1299,18 @@ def test_theme_mark_contrast():
     assert not failures
 
 
-# --------------------------------------------------------------- theme runtime
-COOL_TEAL_ONLY_COLORS = {"#F6F8F8", "#FAFBFB", "#EEF2F2", "#E4EAEA"}
+def test_stained_cells_stand_out_from_unstained_ones():
+    # Every cell takes a random tint between two ends, so compare the midpoints.
+    def middle(theme, name: str) -> str:
+        ends = [getattr(theme, name), getattr(theme, f"{name}_deep")]
+        return "#" + "".join(f"{sum(int(c[i : i + 2], 16) for c in ends) // 2:02X}" for i in (1, 3, 5))
 
+    for theme in gui_module.THEMES.values():
+        for dye in ("left_dye", "right_dye"):
+            assert _contrast_ratio(middle(theme, dye), middle(theme, "cell")) >= 3.0, (theme.id, dye)
+
+
+# --------------------------------------------------------------- theme runtime
 
 def _iter_widget_colors(widget):
     """Yield every fg_color / border_color / text_color value in the tree."""
@@ -1045,61 +1335,65 @@ def _iter_widget_colors(widget):
 @pytest.fixture
 def _restore_default_theme():
     yield
-    gui_module.apply_theme_globals("cool_teal")
+    gui_module.apply_theme_globals("light")
 
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_theme_control_in_header_with_four_options(_restore_default_theme) -> None:
+
+def test_theme_button_names_the_other_theme(_restore_default_theme) -> None:
     app = _make_gui()
     try:
-        assert app.theme_var.get() == "cool_teal"
-        assert list(app.theme_option.cget("values")) == [
-            "Cool Teal",
-            "Cool Cyan",
-            "Ink Night",
-            "Graphite Bronze",
-        ]
-        assert app.theme_label.cget("text") == "Theme"
+        assert app.theme_button.cget("text") == "☾ Dark"
+        app._toggle_theme()
+        assert app.theme_var.get() == "dark"
+        assert app.theme_button.cget("text") == "☀ Light"
         app.language_var.set("zh")
         app._apply_language()
-        assert list(app.theme_option.cget("values")) == [
-            "冷白·青",
-            "冷白·电青",
-            "墨夜·青朱",
-            "石墨·青铜",
-        ]
-        assert app.theme_label.cget("text") == "主题"
+        assert app.theme_button.cget("text") == "☀ 浅色"
+        app._toggle_theme()
+        assert app.theme_var.get() == "light"
     finally:
         app.destroy()
 
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
+
 def test_apply_theme_recolors_widgets_and_restores(_restore_default_theme) -> None:
+    light, dark = gui_module.THEME_LIGHT, gui_module.THEME_DARK
+    light_only = {getattr(light, n) for n in _theme_color_fields()} - {
+        getattr(dark, n) for n in _theme_color_fields()
+    }
     app = _make_gui()
     try:
-        cool_window = app.cget("fg_color")
-        assert cool_window == "#F6F8F8"
-        assert app.log_box.cget("fg_color") == "#FAFBFB"
-        assert app._cards["input_output"].cget("fg_color") == "#FFFFFF"
-
-        assert app.apply_theme("ink_night") is True
-        assert app.theme_var.get() == "ink_night"
-        assert app.cget("fg_color") == "#0B1015"
-        assert app._cards["input_output"].cget("fg_color") == "#121A21"
-        assert app.log_box.cget("fg_color") == "#0E151B"
-
-        stray = {
-            (attribute, value)
-            for attribute, value in _iter_widget_colors(app)
-            if value in COOL_TEAL_ONLY_COLORS
-        }
+        assert app.cget("fg_color") == light.stage
+        assert app._panel.cget("fg_color") == light.panel
+        assert app.apply_theme("dark") is True
+        assert app.cget("fg_color") == dark.stage
+        assert app._panel.cget("fg_color") == dark.panel
+        assert app.log_box.cget("fg_color") == dark.log_bg
+        assert app.section.cget("bg") == app.rail.cget("bg") == dark.stage
+        stray = {(a, v) for a, v in _iter_widget_colors(app) if v in light_only}
         assert not stray, stray
+        assert app.apply_theme("light") is True
+        assert app.cget("fg_color") == light.stage
+    finally:
+        app.destroy()
 
-        assert app.apply_theme("cool_teal") is True
-        assert app.cget("fg_color") == "#F6F8F8"
-        assert app._cards["input_output"].cget("fg_color") == "#FFFFFF"
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+
+def test_theme_switch_leaves_no_orphan_timers(_restore_default_theme) -> None:
+    # A timer whose command died with its widget can fire a recycled command.
+    app = _make_gui()
+    try:
+        app.update()
+        app.apply_theme("dark")
+        for timer in app.tk.splitlist(app.tk.call("after", "info")):
+            command = app.tk.splitlist(app.tk.call("after", "info", timer))[0]
+            assert app.tk.splitlist(app.tk.call("info", "commands", command)), command
     finally:
         app.destroy()
 
@@ -1114,7 +1408,7 @@ def test_apply_theme_preserves_state(_restore_default_theme) -> None:
         app._log("[workflow] keep me across themes\n")
         before = app.log_box.get("1.0", "end-1c")
 
-        assert app.apply_theme("graphite_bronze") is True
+        assert app.apply_theme("dark") is True
 
         assert app.vars["input_glob"].get() == "Z:/data/*_GM_masked.nii.gz"
         assert app.vars["run_classifier"].get() is True
@@ -1126,35 +1420,20 @@ def test_apply_theme_preserves_state(_restore_default_theme) -> None:
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
+
 def test_apply_theme_refused_while_running(_restore_default_theme) -> None:
     app = _make_gui()
     try:
-        app.is_running = True
-        assert app.apply_theme("ink_night") is False
-        assert app.theme_var.get() == "cool_teal"
-        assert app.cget("fg_color") == "#F6F8F8"
-        assert str(app.theme_option.cget("state")) == "disabled"
-
+        _start(app)
+        assert app.apply_theme("dark") is False
+        assert app.theme_var.get() == "light"
+        assert str(app.theme_button.cget("state")) == "disabled"
         app.is_running = False
         app._refresh_action_buttons()
-        assert str(app.theme_option.cget("state")) == "normal"
+        assert str(app.theme_button.cget("state")) == "normal"
     finally:
+        app.is_running = False
         app.destroy()
-
-
-@pytest.mark.gui
-@GUI_REQUIRES_DISPLAY
-def test_theme_option_menu_keyboard_reachable(_restore_default_theme) -> None:
-    app = _make_gui()
-    try:
-        canvas = app.theme_option._canvas
-        assert str(canvas.cget("takefocus")) == "1"
-        assert canvas.bind("<Return>")
-        assert canvas.bind("<KP_Enter>")
-        assert canvas.bind("<space>")
-    finally:
-        app.destroy()
-
 
 
 @pytest.mark.gui
@@ -1163,22 +1442,22 @@ def test_new_gui_reapplies_default_theme_globals(_restore_default_theme) -> None
     """A fresh HemiSpecGui must reset the module color constants.
 
     Regression: __init__ only set the appearance mode, so after switching to
-    ink_night in the same process a second window kept the dark constants even
-    though theme_var said cool_teal.
+    dark in the same process a second window kept the dark constants even
+    though theme_var said light.
     """
 
     first = _make_gui()
     try:
-        assert first.apply_theme("ink_night") is True
-        assert first.theme_var.get() == "ink_night"
+        assert first.apply_theme("dark") is True
+        assert first.theme_var.get() == "dark"
     finally:
         first.destroy()
 
     second = _make_gui()
     try:
-        assert gui_module.PAPER_50 == "#F6F8F8"
-        assert second.cget("fg_color") == "#F6F8F8"
-        assert second.theme_var.get() == "cool_teal"
+        assert gui_module.STAGE == gui_module.THEME_LIGHT.stage
+        assert second.cget("fg_color") == gui_module.THEME_LIGHT.stage
+        assert second.theme_var.get() == "light"
     finally:
         second.destroy()
 
@@ -1224,11 +1503,9 @@ def _make_gui_with_header_mark(monkeypatch) -> HemiSpecGui:
 def test_header_mark_follows_active_theme(_restore_default_theme, monkeypatch) -> None:
     app = _make_gui_with_header_mark(monkeypatch)
     try:
-        assert app._header_mark_path == gui_theme_mark_path("cool_teal")
-        assert app.apply_theme("ink_night") is True
-        assert app._header_mark_path == gui_theme_mark_path("ink_night")
-        assert app.apply_theme("graphite_bronze") is True
-        assert app._header_mark_path == gui_theme_mark_path("graphite_bronze")
+        assert app._header_mark_path == gui_theme_mark_path("light")
+        assert app.apply_theme("dark") is True
+        assert app._header_mark_path == gui_theme_mark_path("dark")
     finally:
         app.destroy()
 
@@ -1246,7 +1523,7 @@ def test_window_icon_ignores_theme_marks(_restore_default_theme, monkeypatch) ->
     app = _make_gui()
     try:
         monkeypatch.setattr(gui_module, "gui_icon_path", recording)
-        for theme_id in ("cool_teal", "ink_night", "graphite_bronze"):
+        for theme_id in ("light", "dark"):
             assert app.apply_theme(theme_id) is True
             requested.clear()
             gui_module._apply_window_icon(app)
@@ -1257,102 +1534,44 @@ def test_window_icon_ignores_theme_marks(_restore_default_theme, monkeypatch) ->
         app.destroy()
 
 
-# ------------------------------------------------------------- layout redesign
-def _grid_master(widget) -> str:
-    return str(widget.grid_info()["in"])
-
-
-def _canvas_texts(canvas) -> list[str]:
-    return [
-        canvas.itemcget(item, "text")
-        for item in canvas.find_all()
-        if canvas.type(item) == "text"
-    ]
-
-
-def test_layout_constants_keep_the_single_column_breakpoint() -> None:
-    assert gui_module.RESPONSIVE_BREAKPOINT == 1060
-    assert gui_module.CONFIG_PANEL_WIDTH == 500
-    assert gui_module.CONFIG_PANEL_WIDTH < gui_module.MIN_WINDOW_SIZE[0]
+# ------------------------------------------------------------- run area and drawer
+def _canvas_texts(canvas, tag="all") -> list[str]:
+    return [canvas.itemcget(item, "text") for item in canvas.find_withtag(tag) if canvas.type(item) == "text"]
 
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_blocks_move_between_panel_and_single_column() -> None:
+def test_drawer_keeps_both_text_boxes_alive(monkeypatch) -> None:
     app = _make_gui()
     try:
-        assert set(app._cards) == {"input_output", "optional", "cli", "environment", "run", "log"}
-        assert app._layout_mode == "two"
-        # Blocks sit in the scrolling inner frame, not in its outer wrapper.
-        for name in ("input_output", "optional"):
-            assert _grid_master(app._cards[name]) == str(app._left_scroll)
-            assert app._cards[name].cget("border_width") == 0
-        for name in ("environment", "run"):
-            assert _grid_master(app._cards[name]) == str(app._right_column)
-        assert _grid_master(app._tabs_panel) == str(app._right_column)
-        assert _grid_master(app._summary_bar) == str(app._config_panel)
+        # Closed at start: the section gets the whole run area.
+        assert app._active_drawer is None
+        assert app._drawer.winfo_manager() == ""
+        assert app._drawer_buttons["log"].cget("text") == "Show log"
 
-        app._apply_layout_mode("single")
-        for name in ("input_output", "optional", "environment", "run"):
-            assert _grid_master(app._cards[name]) == str(app._single_scroll)
-        assert _grid_master(app._tabs_panel) == str(app._single_scroll)
-        assert _grid_master(app._summary_bar) == str(app._body)
-        assert app._cards["input_output"].cget("border_width") == 1
-        assert app._cards["optional"].cget("border_width") == 1
+        getattr(app._drawer_buttons["cli"], "_hemispec_keyboard_invoke")()
+        assert app._active_drawer == "cli"
+        assert app._drawer.winfo_manager() == "grid"
+        assert app._drawer_pages["cli"].winfo_manager() == "grid"
+        assert app._drawer_pages["log"].winfo_manager() == ""
+        assert app._drawer_buttons["cli"].cget("text") == "Hide command"
+        assert app.cli_box.get("1.0", "end-1c")
 
-        app._apply_layout_mode("two")
-        assert _grid_master(app._cards["optional"]) == str(app._left_scroll)
-        assert app._cards["input_output"].cget("border_width") == 0
+        # The hidden log box keeps receiving output.
+        app._log("[workflow] written while the command is shown\n")
+        app._toggle_drawer("log")
+        assert "written while the command is shown" in app.log_box.get("1.0", "end-1c")
+        assert app._drawer_pages["cli"].winfo_manager() == ""
+        app._toggle_drawer("log")
+        assert app._active_drawer is None
+        assert app._drawer.winfo_manager() == ""
     finally:
         app.destroy()
 
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_tabs_keep_both_text_boxes_alive_and_keyboard_reachable(monkeypatch) -> None:
-    app = _make_gui()
-    try:
-        assert app._active_tab == "log"
-        assert app._cards["log"].winfo_manager() == "grid"
-        assert app._cards["cli"].winfo_manager() == ""
-        assert app._tab_tools["log"].winfo_manager() == "grid"
-        assert app._tab_tools["cli"].winfo_manager() == ""
-        cli_before = app.cli_box.get("1.0", "end-1c")
-        assert cli_before
-
-        app._select_tab("cli")
-        assert app._active_tab == "cli"
-        assert app._cards["cli"].winfo_manager() == "grid"
-        assert app._cards["log"].winfo_manager() == ""
-        assert app._tab_tools["cli"].winfo_manager() == "grid"
-        assert app._tab_tools["log"].winfo_manager() == ""
-        assert app.cli_box.get("1.0", "end-1c") == cli_before
-
-        # The hidden log box keeps receiving output, and Copy still works.
-        app._log("[workflow] written while the CLI tab is open\n")
-        assert "written while the CLI tab is open" in app.log_box.get("1.0", "end-1c")
-        monkeypatch.setattr(app, "clipboard_clear", lambda: None)
-        monkeypatch.setattr(app, "clipboard_append", lambda text: None)
-        app._copy_cli()
-        assert app.copy_button.cget("text") == "Copied ✓"
-
-        for name in ("log", "cli"):
-            canvas = app._tab_buttons[name]._canvas
-            assert str(canvas.cget("takefocus")) == "1"
-            assert canvas.bind("<Return>")
-            assert canvas.bind("<space>")
-        assert app._tab_buttons["log"].cget("text") == "Log"
-        assert app._tab_buttons["cli"].cget("text") == "Equivalent CLI"
-        getattr(app._tab_buttons["log"], "_hemispec_keyboard_invoke")()
-        assert app._active_tab == "log"
-        assert app._cards["log"].winfo_manager() == "grid"
-    finally:
-        app.destroy()
-
-
-@pytest.mark.gui
-@GUI_REQUIRES_DISPLAY
-def test_starting_a_run_returns_to_the_log_tab(tmp_path: Path, monkeypatch) -> None:
+def test_starting_a_run_updates_the_buttons_and_keeps_the_drawer(tmp_path: Path, monkeypatch) -> None:
     inputs = tmp_path / "inputs"
     inputs.mkdir()
     (inputs / "sub-001_GM_masked.nii.gz").write_bytes(b"nifti")
@@ -1369,11 +1588,12 @@ def test_starting_a_run_returns_to_the_log_tab(tmp_path: Path, monkeypatch) -> N
     try:
         app.vars["input_glob"].set(str(inputs / "*_GM_masked.nii.gz"))
         app.vars["out_dir"].set(str(tmp_path / "out"))
-        app._select_tab("cli")
+        app._select_drawer("cli")
         app._run_clicked()
         assert app.is_running is True
-        assert app._active_tab == "log"
-        # While running, Run reads "Running…" and is disabled.
+        assert app._active_drawer == "cli"
+        assert app.headline_label.cget("text") == "Preparing the run"
+        assert str(app.stop_button.cget("state")) == "normal"
         assert app.run_button.cget("text") == "Running…"
         assert str(app.run_button.cget("state")) == "disabled"
     finally:
@@ -1383,82 +1603,127 @@ def test_starting_a_run_returns_to_the_log_tab(tmp_path: Path, monkeypatch) -> N
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_environment_strip_shows_details_only_for_partial_or_missing(monkeypatch) -> None:
+def test_environment_lists_guidance_only_for_partial_or_missing(monkeypatch) -> None:
     app = _make_gui()
+
+    def texts(states: dict[str, str]) -> list[str]:
+        monkeypatch.setattr(
+            gui_module, "runtime_status_state", lambda item, classifier_required=False: states.get(item.key, "ready")
+        )
+        app._refresh_runtime_status()
+        return [child.cget("text") for child in app.asset_frame.winfo_children()]
+
     try:
-        assert app.mode_badge.master is app._cards["environment"]
-        assert app.refresh_button.master is app._cards["environment"]
-
-        monkeypatch.setattr(
-            gui_module, "runtime_status_state", lambda item, classifier_required=False: "ready"
-        )
-        app._refresh_runtime_status()
-        assert len(app._asset_items) == 4
-        assert app.asset_detail_frame.winfo_children() == []
-        assert app.asset_detail_frame.winfo_manager() == ""
-
-        monkeypatch.setattr(
-            gui_module,
-            "runtime_status_state",
-            lambda item, classifier_required=False: "optional" if item.key == "classifier" else "ready",
-        )
-        app._refresh_runtime_status()
-        assert app.asset_detail_frame.winfo_children() == []
-        assert app.asset_detail_frame.winfo_manager() == ""
-
-        states = {"dgn": "missing", "atlas": "partial"}
-        monkeypatch.setattr(
-            gui_module,
-            "runtime_status_state",
-            lambda item, classifier_required=False: states.get(item.key, "ready"),
-        )
-        app._refresh_runtime_status()
-        details = [child.cget("text") for child in app.asset_detail_frame.winfo_children()]
-        assert sorted(detail.split(":")[0] for detail in details) == ["Atlas", "DGN models"]
-        assert app.asset_detail_frame.winfo_manager() == "grid"
-        assert len(app._asset_items) == 4
+        assert texts({}) == [
+            "DGN models", "✓ Ready", "Atlas", "✓ Ready", "Classifier", "✓ Ready", "PyTorch", "✓ Ready",
+        ]
+        assert "Optional" in texts({"classifier": "optional"})
+        assert len(texts({"classifier": "optional"})) == 8
+        assert len(texts({"dgn": "missing", "atlas": "partial"})) == 10
+        assert app.env_note.cget("text") == "! Models are incomplete or not downloaded"
+        texts({"torch": "missing"})
+        assert app.env_note.cget("text") == "! PyTorch is missing, so runs will fail"
+        assert app.env_note.cget("text_color") == gui_module.DANGER_FG
     finally:
         app.destroy()
+
+
+# These two use plain Tk canvases, so they check what is really drawn.
+def _stage_widget(factory):
+    root = gui_module.tk.Tk()
+    root.geometry("900x620+0+0")
+    widget = factory(root, gui_module._stage_colors, lambda size, weight, digits: ("Segoe UI", -size, weight))
+    widget.pack(fill="both", expand=True)
+    root.update()
+    return root, widget
 
 
 @pytest.mark.gui
 @GUI_REQUIRES_DISPLAY
-def test_flow_diagram_keeps_the_five_stepper_nodes_and_states() -> None:
-    nodes = gui_module.STEPPER_NODES
-    assert nodes == ("l_to_r", "r_to_l", "merge", "roi", "summary")
-    app = _make_gui()
+def test_rail_draws_every_step_and_shortens_labels_when_narrow() -> None:
+    Rail, Step = gui_stage_module.StepRail, gui_stage_module.RailStep
+    root, rail = _stage_widget(lambda *a: Rail(*a, lambda: 1.0))
     try:
-        stepper = app.stepper
-        canvas = stepper._stepper_canvas
-        assert [stepper.node_state(node) for node in nodes] == ["pending"] * 5
-        expected_height = round(gui_module.FLOW_HEIGHT * gui_module._widget_scaling(stepper))
-        assert int(canvas.cget("height")) == expected_height
-        texts = _canvas_texts(canvas)
-        for label in ("L→R", "R→L", "Merge", "ROI", "Summary"):
-            assert label in texts
-
-        app._apply_stepper_stage("r_to_l", ProgressUpdate(stage="r_to_l", current=12, total=24))
-        assert [stepper.node_state(node) for node in nodes] == [
-            "done", "active", "pending", "pending", "pending",
+        steps = tuple(
+            Step(key, gui_module.translate(f"stage_{key}"), gui_module.translate(f"short_{key}"))
+            for key in gui_module.RUN_STEPS
+        )
+        rail.set_steps(steps)
+        rail.set_states(
+            {"l_to_r": "done", "r_to_l": "active", "roi": "skipped"}, {"l_to_r": 1.0, "r_to_l": 0.5}
+        )
+        assert _canvas_texts(rail, "label") == [
+            "✓ Right hemisphere", "● Left hemisphere", "Merge", "– ROI table", "Summary",
         ]
-        assert "12/24" in _canvas_texts(canvas)
-
-        app.vars["export_roi_table"].set(False)
-        stepper.reset(False)
-        assert stepper.node_state("roi") == "skipped"
-        assert "skipped" in _canvas_texts(canvas)
-        app._apply_stepper_stage("summary")
-        assert [stepper.node_state(node) for node in nodes] == [
-            "done", "done", "done", "skipped", "active",
-        ]
-        app._stepper_finished("done")
-        assert [stepper.node_state(node) for node in nodes] == [
-            "done", "done", "done", "skipped", "done",
-        ]
-
-        stepper.set_language("zh")
-        texts = _canvas_texts(canvas)
-        for label in ("左→右", "右→左", "合并", "汇总", "跳过"):
-            assert label in texts
+        root.geometry("380x620")
+        root.update()
+        assert _canvas_texts(rail, "label")[0] == "✓ Right"
+        boxes = [rail.bbox(item) for item in rail.find_withtag("label")]
+        assert all(left[2] <= right[0] for left, right in zip(boxes, boxes[1:]))
     finally:
-        app.destroy()
+        root.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_section_draws_counts_caption_and_picture() -> None:
+    pytest.importorskip("PIL")
+    View, Side = gui_stage_module.SectionView, gui_stage_module.SideStatus
+    path = gui_icon_path(gui_module.SECTION_CELLS_FILE)
+    assert path is not None
+    root, view = _stage_widget(lambda m, colors, fonts: View(m, path, colors, fonts, lambda: 1.0))
+    try:
+        left = Side("Left", "from the right", "In progress", "12/24", 0.5)
+        right = Side("Right", "from the left", "✓ Done", "24/24", 1.0)
+        view.set_status(left, right, "Color shows finished scans.")
+        assert view.has_picture()
+        assert {"12/24", "24/24", "✓ Done", "from the left", "Color shows finished scans."} <= set(_canvas_texts(view))
+        # Narrow: the side notes give way, the caption and counts stay.
+        root.geometry("330x620")
+        root.update()
+        view.redraw()
+        texts = set(_canvas_texts(view))
+        assert "from the left" not in texts
+        assert {"12/24", "Color shows finished scans."} <= texts
+        # Too short for the picture: one line per side.
+        root.geometry("900x120")
+        root.update()
+        view.redraw()
+        assert not view.has_picture()
+        assert _canvas_texts(view) == ["Left  12/24  In progress", "Right  24/24  ✓ Done"]
+    finally:
+        root.destroy()
+
+
+@pytest.mark.gui
+@GUI_REQUIRES_DISPLAY
+def test_section_without_artwork_still_shows_the_counts(tmp_path: Path) -> None:
+    View, Side = gui_stage_module.SectionView, gui_stage_module.SideStatus
+    root, view = _stage_widget(lambda m, colors, fonts: View(m, tmp_path / "none.npz", colors, fonts, lambda: 1.0))
+    try:
+        view.set_status(Side("Left", "", "", "3/8", 0.4), Side("Right", "", "", "8/8", 1.0), "Caption")
+        assert not view.has_picture()
+        assert {"3/8", "8/8"} <= set(_canvas_texts(view))
+    finally:
+        root.destroy()
+
+
+def test_stain_fraction_colors_only_its_own_hemisphere() -> None:
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("PIL")
+    cells = gui_stage_module.load_cells(gui_icon_path(gui_module.SECTION_CELLS_FILE))
+    grey, blue, red = ("#808080",) * 2, ("#0000FF",) * 2, ("#FF0000",) * 2
+
+    def stained(left: float, right: float) -> tuple[int, int, int, int]:
+        image = np.asarray(gui_stage_module.render_section(cells, 2.0, "#FFFFFF", grey, blue, red, left, right)).astype(int)
+        middle = image.shape[1] // 2
+        is_blue = (image[..., 2] - image[..., 0]) > 100
+        is_red = (image[..., 0] - image[..., 2]) > 100
+        return tuple(int(mask.sum()) for mask in (is_blue[:, :middle], is_blue[:, middle:], is_red[:, :middle], is_red[:, middle:]))
+
+    assert stained(0.0, 0.0) == (0, 0, 0, 0)
+    half, full = stained(0.5, 0.0), stained(1.0, 1.0)
+    assert half[0] > 0 and half[1:] == (0, 0, 0)
+    assert full[0] > 1.5 * half[0] and full[3] > 0
+    # Left dye never lands on the right side, or the reverse (1 px of midline aside).
+    assert full[1] <= full[0] * 0.02 and full[2] <= full[3] * 0.02

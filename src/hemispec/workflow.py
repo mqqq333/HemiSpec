@@ -176,6 +176,7 @@ def run_bilateral_workflow(config: BilateralWorkflowConfig) -> BilateralWorkflow
 
     trt_result = None
     if config.run_trt:
+        _raise_if_cancelled(config.should_cancel)
         print("[workflow] Running TRT reliability validation")
         trt_result = validate_reliability(
             ValidationConfig(

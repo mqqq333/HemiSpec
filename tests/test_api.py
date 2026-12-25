@@ -1,6 +1,7 @@
 import os
 import sys
 import types
+from concurrent.futures import CancelledError
 from pathlib import Path
 
 import nibabel as nib
@@ -438,6 +439,69 @@ def test_bilateral_workflow_merges_directions_and_runs_optional_steps(monkeypatc
     assert classifier_calls["config"].roi_csv == result.roi_csv
     assert trt_calls["config"].maps_dir == result.combined_maps_dir
     assert trt_calls["config"].hemis == ("L", "R")
+
+
+@pytest.mark.parametrize("run_trt", [True, False])
+def test_stop_during_classifier_validation_skips_trt(monkeypatch, tmp_path, run_trt):
+    gm_dir = tmp_path / "gm"
+    gm_dir.mkdir()
+    shape = (115, 134, 102)
+    _save(gm_dir / "sub-001_GM_masked.nii.gz", np.ones(shape, dtype=np.float32))
+    atlas = np.zeros(shape, dtype=np.int16)
+    atlas[60:115, 15:134, 15:102] = 1
+    atlas[5:60, 15:134, 15:102] = 1001
+    _save(tmp_path / "atlas.nii.gz", atlas)
+    stopped = []
+    trt_calls = []
+
+    def fake_run_pipeline(config):
+        subject_dir = config.metrics_out_dir / "subject_maps"
+        subject_dir.mkdir(parents=True)
+        for kind in ("ANS", "RNS"):
+            _save(subject_dir / f"sub-001_GM_masked_{kind}.nii.gz", np.ones(shape, dtype=np.float32))
+        return api.PipelineRunResult(
+            reconstructed_paths=[],
+            metrics=api.MetricComputeResult(
+                n_actual=1,
+                n_reconstructed=1,
+                n_pairs=1,
+                missing_actual=[],
+                missing_reconstructed=[],
+                out_dir=config.metrics_out_dir,
+                subject_maps_dir=subject_dir,
+                roi_csv=config.roi_out_csv,
+            ),
+        )
+
+    monkeypatch.setattr(
+        workflow,
+        "discover_local_dgn_bundles",
+        lambda _root=None: {
+            direction: DGNModelBundle(checkpoint=tmp_path / "m.pth", direction=direction)
+            for direction in ("L_to_R", "R_to_L")
+        },
+    )
+    monkeypatch.setattr(workflow, "run_pipeline", fake_run_pipeline)
+    monkeypatch.setattr(workflow, "validate_hemisphere_classification", lambda _config: stopped.append(True))
+    monkeypatch.setattr(workflow, "validate_reliability", trt_calls.append)
+
+    config = BilateralWorkflowConfig(
+        input_glob=str(gm_dir / "*.nii.gz"),
+        out_dir=tmp_path / "workflow",
+        roi_atlas=tmp_path / "atlas.nii.gz",
+        run_classifier=True,
+        run_trt=run_trt,
+        verbose_every=0,
+        should_cancel=lambda: bool(stopped),
+    )
+    if run_trt:
+        with pytest.raises(CancelledError):
+            run_bilateral_workflow(config)
+    else:
+        # Nothing is left to skip, so the finished run stays finished.
+        assert run_bilateral_workflow(config).subject_summary_csv.exists()
+
+    assert stopped and not trt_calls
 
 
 def test_bilateral_workflow_config_defaults_to_ans_rns_without_classifier(tmp_path):

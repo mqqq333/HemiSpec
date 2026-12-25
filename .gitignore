@@ -62,6 +62,7 @@ assets/atlases/glasser/*
 *.zip
 *.mat
 *.npz
+!src/hemispec/resources/gui/section_cells.npz
 *.h5
 *.hdf5
 *.parquet
