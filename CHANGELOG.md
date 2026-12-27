@@ -8,6 +8,7 @@ All notable changes to HemiSpec will be recorded here.
 
 - GUI run area with a coronal brain section that is colored in as scans finish, one count per hemisphere, and a step rail that covers every workflow step, including the classifier and test–retest steps.
 - GUI warning above the Run button for the most serious environment problem.
+- HemiSpec logo: two hemispheres, each with one voxel that the other side cannot predict. It replaces the channel logo on the site, in the README, and as the program icon. The channel logo stays in the credit line.
 
 ### Changed
 
@@ -15,7 +16,7 @@ All notable changes to HemiSpec will be recorded here.
 - GUI progress counts a file only after it is finished, names the step a percentage belongs to, and shows hours for runs longer than 60 minutes.
 - A failed GUI run names the step and scan in the headline and opens the log at the error.
 - The `gui` extra now installs Pillow explicitly.
-- Documentation site restyled with a white, ink, and vermilion palette and a matching logo.
+- Documentation site restyled with a white, ink, and vermilion palette.
 - Documentation pages use more of wide screens, and text grows with the page. From 1500px, the home page shows the GUI screenshot beside the introduction.
 - Documentation figures follow the page language and the light/dark setting. The workflow figure is redrawn as SVG.
 

@@ -9,7 +9,7 @@ hide:
 <div>
 <p class="hs-kicker">Hemisphere-specific neuroimaging toolkit</p>
 <h1>HemiSpec</h1>
-<p class="hs-credit"><img src="assets/images/hemispec-logo-porcelain.svg" alt="" width="16" height="16"><span>by <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong></span></p>
+<p class="hs-credit"><img src="assets/images/amansbrainhole-mark.svg" alt="" width="16" height="16"><span>by <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong></span></p>
 </div>
 <div>
 <p class="hs-intro">HemiSpec is a research-software toolkit for converting preprocessed gray-matter maps into bilateral reconstruction-derived hemispheric measures: <strong>ANS</strong> (absolute neuroanatomical specificity) and <strong>RNS</strong> (relative neuroanatomical specificity).</p>

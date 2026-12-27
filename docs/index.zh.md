@@ -9,7 +9,7 @@ hide:
 <div>
 <p class="hs-kicker">半球特异性神经影像工具包</p>
 <h1>HemiSpec</h1>
-<p class="hs-credit"><img src="../assets/images/hemispec-logo-porcelain.svg" alt="" width="16" height="16"><span>由 <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> 出品</span></p>
+<p class="hs-credit"><img src="../assets/images/amansbrainhole-mark.svg" alt="" width="16" height="16"><span>由 <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> 出品</span></p>
 </div>
 <div>
 <p class="hs-intro">HemiSpec 是一个科研软件工具包，将预处理后的灰质图转换为双侧重建衍生的半球指标：<strong>ANS</strong>（absolute neuroanatomical specificity，绝对神经解剖特异性）与 <strong>RNS</strong>（relative neuroanatomical specificity，相对神经解剖特异性）。</p>

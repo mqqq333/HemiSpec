@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mqqq333/HemiSpec/v0.2.0/docs/assets/images/hemispec-logo-wordmark.svg" alt="HemiSpec — co-branded with 阿瞒的脑洞 / A MAN'S BRAINHOLE" width="760">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mqqq333/HemiSpec/main/docs/assets/images/hemispec-logo-wordmark-dark.svg">
+    <img src="https://raw.githubusercontent.com/mqqq333/HemiSpec/main/docs/assets/images/hemispec-logo-wordmark.svg" alt="HemiSpec" width="420">
+  </picture>
 </p>
 
 <p align="center">
@@ -8,14 +11,13 @@
 </p>
 
 <p align="center">
-  <a href="https://mqqq333.github.io/HemiSpec/"><img src="https://img.shields.io/badge/docs-MkDocs-0F7A78" alt="Documentation"></a>
-  <a href="https://github.com/mqqq333/HemiSpec/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-B8352A" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/Python-3.9%2B-0F2B2A" alt="Python 3.9+">
+  <a href="https://mqqq333.github.io/HemiSpec/"><img src="https://img.shields.io/badge/docs-MkDocs-111318" alt="Documentation"></a>
+  <a href="https://github.com/mqqq333/HemiSpec/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-C4221A" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Python-3.9%2B-111318" alt="Python 3.9+">
 </p>
 
 <p align="center">
-  <em>Brand co-mark with the WeChat channel <strong>阿瞒的脑洞 / A MAN'S BRAINHOLE</strong>.
-  The circuit-brain head mark is adapted in deep teal and vermilion.</em>
+  <em>By the WeChat channel <strong>阿瞒的脑洞 / A MAN'S BRAINHOLE</strong>.</em>
 </p>
 
 HemiSpec is a research-software toolkit for generating reconstruction-derived hemispheric maps from T1-weighted structural MRI. It packages a reproducible path from **preprocessed gray-matter (GM) maps** to bilateral **ANS/RNS maps**, optional ROI tables, and validation outputs.
