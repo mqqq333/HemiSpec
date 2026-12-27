@@ -325,13 +325,10 @@
   color: var(--md-primary-bg-color);
 }
 
-.md-header__button.md-logo img,
 .md-header__button.md-logo svg {
-  color: currentColor;
   fill: currentColor;
 }
 
-[data-md-color-scheme="slate"] .md-header__button.md-logo img,
 [data-md-color-scheme="slate"] .hs-home .hs-credit img {
   background-color: #f6f7f9;
   border-radius: 2px;
