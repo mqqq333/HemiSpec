@@ -1,6 +1,6 @@
 # 部署
 
-HemiSpec 可以部署为可安装的 Python 软件包、命令包装器、Windows CLI/GUI 构建，或启用模型的 Python 应用。本页面向当前 `main`；旧版本可从 [GitHub Releases 页面](https://github.com/mqqq333/HemiSpec/releases)获取，PyPI 项目尚未公开。
+HemiSpec 可以部署为可安装的 Python 软件包、命令包装器、Windows CLI/GUI 构建，或启用模型的 Python 应用。本页面向当前 `main`；打包好的版本见 [GitHub Releases 页面](https://github.com/cognomicslab/HemiSpec/releases)，PyPI 项目尚未公开。
 
 ## 1. Python 软件包
 
@@ -8,7 +8,7 @@ HemiSpec 可以部署为可安装的 Python 软件包、命令包装器、Window
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[model]"

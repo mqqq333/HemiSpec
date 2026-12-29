@@ -1,6 +1,6 @@
 # Installation
 
-The supported public setup documented here targets the current `main` source tree. The package metadata reports version `0.2.0`, and `main` contains functionality that is not present in the older `v0.1.0` tag or its archived packages. The `hemispec-toolkit` project is not currently public on PyPI.
+This page covers version `0.3.0` and the current `main` source tree. To run the models, install from source. The [v0.3.0 release](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0) also has a Windows GUI, a Windows CLI, and a wheel, without PyTorch and without the model files; see [Release artifacts](release-artifacts.md). The `hemispec-toolkit` project is not currently public on PyPI.
 
 ## Recommended source install
 
@@ -8,7 +8,7 @@ Git LFS is required to retrieve the model files tracked under `assets/models/`:
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"

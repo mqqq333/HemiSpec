@@ -37,7 +37,7 @@ An MNI 1.5 mm NIfTI conversion is a derived atlas asset, not the original parcel
 
 ## HemiSpec software citation
 
-For software use, cite the public HemiSpec release/archive record when available and retain the software version in the Methods section. Until an archival DOI is registered, use the repository `CITATION.cff` metadata together with the release tag and access date. For a current `main` source checkout, also report the exact commit from `git rev-parse HEAD`; the package version alone does not distinguish it from the archived `v0.1.0` release.
+For software use, cite the public HemiSpec release/archive record when available and retain the software version in the Methods section. Until an archival DOI is registered, use the repository `CITATION.cff` metadata together with the release tag and access date. For a current `main` source checkout, also report the exact commit from `git rev-parse HEAD`; the package version alone does not distinguish it from the tagged release.
 
 Do not replace the Wang et al. citation with a software citation: the original scientific method and the software implementation are separate contributions and should be credited separately.
 

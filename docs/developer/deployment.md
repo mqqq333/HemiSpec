@@ -1,6 +1,6 @@
 # Deployment
 
-HemiSpec can be deployed as an installable Python package, a command wrapper, a Windows CLI/GUI build, or a model-enabled Python application. This page targets current `main`; archived versions are available on the [GitHub Releases page](https://github.com/mqqq333/HemiSpec/releases), and the PyPI project is not public.
+HemiSpec can be deployed as an installable Python package, a command wrapper, a Windows CLI/GUI build, or a model-enabled Python application. This page targets current `main`; packaged releases are on the [GitHub Releases page](https://github.com/cognomicslab/HemiSpec/releases), and the PyPI project is not public.
 
 ## 1. Python package
 
@@ -8,7 +8,7 @@ Recommended for analysis servers, clusters, and model-enabled use:
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[model]"

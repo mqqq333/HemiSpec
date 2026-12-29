@@ -10,14 +10,14 @@ ANS/RNS 的定义见[ANS 与 RNS 指标](../methods/ans-rns-metrics.md)，其方
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e "."
 git rev-parse HEAD
 ```
 
-请将输出的 commit 哈希与分析记录一同保存。旧版本仍可从 [GitHub Releases 页面](https://github.com/mqqq333/HemiSpec/releases)获取，但本教程面向当前 `main`。
+请将输出的 commit 哈希与分析记录一同保存。打包好的版本见 [GitHub Releases 页面](https://github.com/cognomicslab/HemiSpec/releases)，但本教程面向当前 `main`。
 
 如需完整的包内冒烟测试，可运行 `hemispec quickstart --out-dir hemispec_quickstart_run_001`；它会生成玩具配对输入并执行本页的计算路径。每次运行应使用新的输出目录。
 

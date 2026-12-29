@@ -96,8 +96,8 @@ hide:
 <div><h3>Not in scope</h3><ul class="hs-list hs-list--dash"><li><span>Raw T1-weighted images as direct DGN input</span></li><li><span>Behavioral-phenotype modeling as a built-in command</span></li><li><span>Anatomical interpretation of synthetic quickstart outputs</span></li><li><span>Unpublished study results</span></li></ul></div>
 </div>
 <div class="hs-limits__note">
-<p><strong>Source of truth.</strong> This site documents the current <code>main</code> checkout. The archived <code>v0.1.0</code> release predates some commands shown here.</p>
+<p><strong>Source of truth.</strong> This site documents version <code>0.3.0</code> and the current <code>main</code> checkout. The archived <code>v0.1.0</code> release predates some commands shown here.</p>
 <p><strong>Runs.</strong> Use a new or empty output directory for each run. The GUI warns when the output folder is not empty and lets you continue or cancel; continuing may overwrite existing files. In the CLI, <code>hemispec quickstart</code> refuses a non-empty <code>--out-dir</code> unless you pass <code>--force</code>, which deletes and regenerates that directory; <code>hemispec workflow</code> and the single-step commands do not check, so choose a fresh folder yourself.</p>
 </div>
-<p class="site-credits">HemiSpec · by <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> · <a href="https://github.com/cognomicslab">Cognomics Lab @ZJU</a> · Source: <a href="https://github.com/mqqq333/HemiSpec">github.com/mqqq333/HemiSpec</a> · Documentation built with <a href="https://squidfunk.github.io/mkdocs-material/">Material for MkDocs</a>.</p>
+<p class="site-credits">HemiSpec · by <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> · <a href="https://github.com/cognomicslab">Cognomics Lab @ZJU</a> · Source: <a href="https://github.com/cognomicslab/HemiSpec">github.com/cognomicslab/HemiSpec</a> · Documentation built with <a href="https://squidfunk.github.io/mkdocs-material/">Material for MkDocs</a>.</p>
 </div>

@@ -9,7 +9,7 @@ These commands target the current `main` source checkout, not the archived `v0.1
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"

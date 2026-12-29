@@ -13,4 +13,4 @@
 
 - [行为表型工作流](behavioral-phenotype-workflow.md)——目前仅为路线图，尚无完整公开复现包。
 
-v0.1.0 软件包目前通过 GitHub Release 和源码检出分发，PyPI 项目尚未公开。
+软件包目前通过 GitHub Release 和源码检出分发，PyPI 项目尚未公开。

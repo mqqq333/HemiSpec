@@ -10,14 +10,14 @@ Use a current source checkout. Enable Git LFS before cloning so the checkout is 
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e "."
 git rev-parse HEAD
 ```
 
-Record the printed commit hash with the analysis. Archived versions remain available on the [GitHub Releases page](https://github.com/mqqq333/HemiSpec/releases), but this tutorial targets current `main`.
+Record the printed commit hash with the analysis. Packaged releases are on the [GitHub Releases page](https://github.com/cognomicslab/HemiSpec/releases), but this tutorial targets current `main`.
 
 For a complete packaged smoke test, run `hemispec quickstart --out-dir hemispec_quickstart_run_001`; it generates toy paired inputs and runs this compute path. Use a new output directory for each run.
 

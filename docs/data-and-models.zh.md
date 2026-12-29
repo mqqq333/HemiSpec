@@ -11,7 +11,7 @@
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[model,classifier]"
@@ -22,7 +22,7 @@ DGN 检查点和分类器包随后位于 `assets/models/`。请记录 `git rev-p
 
 ## 当前缓存下载边界
 
-当前 `main` 可以把缺失的 DGN 检查点下载到每用户缓存；文件来自仓库 `main` 分支通过 Git LFS 跟踪的内容。这些下载使用 GitHub media 端点，并非归档 `v0.1.0` GitHub Release 的资产。当前分类器缓存下载并不完整，因为所需的 `feature_names.csv` media URL 返回 HTTP 404；请改用 Git-LFS 源码检出中的分类器文件，或显式指定本地分类器目录。设置 `HEMISPEC_MODEL_CACHE` 时，下载的 DGN 文件保存在该目录，否则使用平台对应的用户缓存。
+当前 `main` 可以把缺失的 DGN 检查点下载到每用户缓存；文件来自仓库 `main` 分支通过 Git LFS 跟踪的内容。这些下载使用 GitHub media 端点，并非 GitHub Release 的资产。当前分类器缓存下载并不完整，因为所需的 `feature_names.csv` media URL 返回 HTTP 404；请改用 Git-LFS 源码检出中的分类器文件，或显式指定本地分类器目录。设置 `HEMISPEC_MODEL_CACHE` 时，下载的 DGN 文件保存在该目录，否则使用平台对应的用户缓存。
 
 归档 `v0.1.0` wheel 不包含当前模型下载器。PyPI 项目尚未公开，因此 `pip install hemispec-toolkit` 不是当前安装命令。
 

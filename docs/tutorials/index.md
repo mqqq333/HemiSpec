@@ -13,4 +13,4 @@ The current tutorials cover the public synthetic smoke test, ANS/RNS computation
 
 - [Behavioral phenotype workflow](behavioral-phenotype-workflow.md) — roadmap only; no complete public reproduction package is available yet.
 
-The v0.1.0 package is currently distributed through GitHub Releases and source checkouts. The PyPI project is not public yet.
+The package is distributed through GitHub Releases and source checkouts. The PyPI project is not public yet.

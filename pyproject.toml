@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hemispec-toolkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "HemiSpec toolkit for reconstruction-derived hemispheric specificity analysis from NIfTI maps."
 readme = "README.md"
 license = "MIT"
@@ -41,10 +41,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://mqqq333.github.io/HemiSpec/"
-Documentation = "https://mqqq333.github.io/HemiSpec/"
-Repository = "https://github.com/mqqq333/HemiSpec"
-Issues = "https://github.com/mqqq333/HemiSpec/issues"
+Homepage = "https://cognomicslab.github.io/HemiSpec/"
+Documentation = "https://cognomicslab.github.io/HemiSpec/"
+Repository = "https://github.com/cognomicslab/HemiSpec"
+Issues = "https://github.com/cognomicslab/HemiSpec/issues"
 
 [project.optional-dependencies]
 model = [

@@ -4,13 +4,15 @@
 
 ## 当前状态
 
+HemiSpec v0.3.0 于 2026-12-29 发布：[https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0)。主仓库现在是 `cognomicslab/HemiSpec`。
+
 HemiSpec v0.1.0 于 2026-06-28 作为 GitHub 预发布版发布：[https://github.com/mqqq333/HemiSpec/releases/tag/v0.1.0](https://github.com/mqqq333/HemiSpec/releases/tag/v0.1.0)。它是研究软件/公开测试版，不是成熟的临床或商业产品。
 
-归档版本包含 `hemispec` CLI、`hemispec-gui` 入口点、wheel/sdist 和 Windows CLI/GUI 产物。当前 `main` 另外加入了合成快速测试和模型缓存下载代码。公开文档对应当前源码，这些新增功能不属于归档发行包。
+归档的 v0.1.0 包含 `hemispec` CLI、`hemispec-gui` 入口点、wheel/sdist 和 Windows CLI/GUI 产物。合成快速测试和模型缓存下载代码是后来加入的，不属于该版本。
 
-## v0.1.x 优先事项
+## 接下来的优先事项
 
-1. 为当前功能发布新的版本号和不可变标签。独立验证新 wheel、CLI、GUI 和合成快速测试，并保留归档 [v0.1.0 验证记录](release-verification-v0.1.0.md)。
+1. 保持每个发布标签不可变，每次发布都独立验证 wheel、CLI、GUI 和合成快速测试，并保留归档 [v0.1.0 验证记录](release-verification-v0.1.0.md)。
 2. 在推理前完成输入校验：检查模型要求的网格和 affine，拒绝重复的受试者/session 标识，并提前检查分类器 atlas、特征和可选依赖。
 3. 按运行隔离输出并保障重跑安全：防止旧受试者混入汇总，将快速测试的清理范围限制为自身生成文件。
 4. 修复分类器缓存下载地址，加载前校验缓存模型哈希，并为可复用资产发布带版本的兼容性和来源清单。
@@ -18,7 +20,7 @@ HemiSpec v0.1.0 于 2026-06-28 作为 GitHub 预发布版发布：[https://githu
 6. 将 GUI 取消操作传递到分类器/TRT 阶段，改善缺失资产诊断。
 7. 增加可选的研究策略，将半球分类验证设为必须步骤。在该策略实现并测试前，分类仍为可选；TRT 始终需要重复扫描。
 
-## v0.2 候选功能
+## 后续候选功能
 
 - 在发布元数据、项目所有权和上传检查完成后再将 `hemispec-toolkit` 发布到 PyPI；在此之前继续通过 GitHub Release 分发。
 - Zenodo DOI 或等效的存档软件引用。

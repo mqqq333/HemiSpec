@@ -1,6 +1,21 @@
 # 发布产物
 
-本页区分归档的 `v0.1.0` GitHub Release 与当前 `main` 源码树。当前源码树显示软件包版本 `0.2.0`，归档发布显示 `0.1.0`，两者功能集并不相同。`hemispec-toolkit` 项目**当前尚未在 PyPI 公开**。
+本页说明当前的 `v0.3.0` GitHub Release 和归档的 `v0.1.0`。`hemispec-toolkit` 项目**当前尚未在 PyPI 公开**。
+
+## v0.3.0 产物
+
+[v0.3.0 GitHub Release](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0) 提供：
+
+```text
+HemiSpec-GUI-v0.3.0-win64.zip                    Windows GUI 文件夹，运行 hemispec_gui/hemispec_gui.exe
+HemiSpec-CLI-v0.3.0-win64.exe                    Windows CLI 可执行文件
+hemispec_toolkit-0.3.0-py3-none-any.whl          Python wheel
+hemispec_toolkit-0.3.0.tar.gz                    源码发行包
+HemiSpec-v0.3.0-SHA256SUMS.txt                   校验和
+HemiSpec-v0.3.0-RELEASE_ARTIFACTS.txt            发布清单
+```
+
+这些软件包不含 PyTorch、模型文件和 atlas。要运行模型，请在装有 PyTorch 的环境中使用源码检出，见[安装](installation.md)。
 
 ## 归档的 v0.1.0 产物
 
@@ -26,7 +41,7 @@ hemispec --help
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"

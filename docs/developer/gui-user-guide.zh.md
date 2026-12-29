@@ -8,7 +8,7 @@
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"
@@ -16,7 +16,7 @@ git rev-parse HEAD
 hemispec-gui
 ```
 
-请将输出的 commit 哈希与分析记录一同保存。当前 PyPI 项目尚未公开，本指南不使用已归档的 v0.1.0 wheel。旧版本仍可从 [GitHub Releases 页面](https://github.com/mqqq333/HemiSpec/releases)获取。
+请将输出的 commit 哈希与分析记录一同保存。当前 PyPI 项目尚未公开，本指南不使用已归档的 v0.1.0 wheel。打包好的版本见 [GitHub Releases 页面](https://github.com/cognomicslab/HemiSpec/releases)。
 
 ## 打开 GUI 前
 

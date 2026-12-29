@@ -1,6 +1,6 @@
 # Model-enabled DGN workflow
 
-The PyPI project is not public. This page targets a current source checkout from `main`; archived versions are available on the [GitHub Releases page](https://github.com/mqqq333/HemiSpec/releases).
+The PyPI project is not public. This page targets a current source checkout from `main`; packaged releases are on the [GitHub Releases page](https://github.com/cognomicslab/HemiSpec/releases).
 
 This page documents the current model-enabled workflow using the reusable parameters tracked with Git LFS under `assets/models/`. Real MRI inputs and generated outputs are not distributed.
 
@@ -14,7 +14,7 @@ This page documents the current model-enabled workflow using the reusable parame
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"

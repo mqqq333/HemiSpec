@@ -14,7 +14,7 @@ from .paths import (
     default_user_asset_root,
 )
 
-DEFAULT_MODEL_ASSET_BASE_URL = "https://media.githubusercontent.com/media/mqqq333/HemiSpec/main"
+DEFAULT_MODEL_ASSET_BASE_URL = "https://media.githubusercontent.com/media/cognomicslab/HemiSpec/main"
 BASE_URL_ENV = "HEMISPEC_MODEL_ASSET_BASE_URL"
 AUTO_DOWNLOAD_ENV = "HEMISPEC_AUTO_DOWNLOAD_MODELS"
 DISABLE_AUTO_DOWNLOAD_ENV = "HEMISPEC_DISABLE_MODEL_AUTO_DOWNLOAD"

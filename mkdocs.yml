@@ -3,9 +3,9 @@ site_description: >-
   HemiSpec is research software for reconstruction-derived hemispheric specificity:
   bilateral ANS/RNS maps, optional ROI summaries, and validation utilities. By
   the WeChat channel 阿瞒的脑洞 / A MAN'S BRAINHOLE.
-site_url: https://mqqq333.github.io/HemiSpec/
-repo_url: https://github.com/mqqq333/HemiSpec
-repo_name: mqqq333/HemiSpec
+site_url: https://cognomicslab.github.io/HemiSpec/
+repo_url: https://github.com/cognomicslab/HemiSpec
+repo_name: cognomicslab/HemiSpec
 edit_uri: edit/main/docs/
 
 theme:

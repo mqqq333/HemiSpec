@@ -1,6 +1,6 @@
 # Software overview
 
-HemiSpec is organized as a package-first software ecosystem rather than a collection of standalone scripts. Current documentation targets a source installation from `main`; archived versions remain on the [GitHub Releases page](https://github.com/mqqq333/HemiSpec/releases), and the PyPI project is not public. The Python package is the primary artifact; the CLI and GUI entry points are built from the same public API.
+HemiSpec is organized as a package-first software ecosystem rather than a collection of standalone scripts. Current documentation targets a source installation from `main`; packaged releases are on the [GitHub Releases page](https://github.com/cognomicslab/HemiSpec/releases), and the PyPI project is not public. The Python package is the primary artifact; the CLI and GUI entry points are built from the same public API.
 
 <figure markdown="span" class="hs-wide">
   ![HemiSpec workflow: each hemisphere is reconstructed from the other, compared with the actual one, and turned into ANS and RNS maps](assets/figures/hemispec-workflow-light.svg){ .hs-on-light width="100%" }

@@ -4,15 +4,19 @@ All notable changes to HemiSpec will be recorded here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - GUI run area with a coronal brain section that is colored in as scans finish, one count per hemisphere, and a step rail that covers every workflow step, including the classifier and test–retest steps.
 - GUI warning above the Run button for the most serious environment problem.
 - HemiSpec logo: two hemispheres, each with one voxel that the other side cannot predict. It replaces the channel logo on the site, in the README, and as the program icon. The channel logo stays in the credit line.
 - Logo and name of Cognomics Lab @ZJU in the credits on the home page.
+- Narrated demo video on the home page, in English and Chinese, light and dark.
 
 ### Changed
 
+- The main repository is now `cognomicslab/HemiSpec`, with the documentation at https://cognomicslab.github.io/HemiSpec/. Model files download from there. The `mqqq333/HemiSpec` repository and its site stay available as a copy.
 - GUI redesigned as a settings column and a run area, with light and dark themes that replace the four earlier color themes. The settings are locked while a run is in progress.
 - GUI progress counts a file only after it is finished, names the step a percentage belongs to, and shows hours for runs longer than 60 minutes.
 - A failed GUI run names the step and scan in the headline and opens the log at the error.

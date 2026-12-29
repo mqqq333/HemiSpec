@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mqqq333/HemiSpec/main/docs/assets/images/hemispec-logo-wordmark-dark.svg">
-    <img src="https://raw.githubusercontent.com/mqqq333/HemiSpec/main/docs/assets/images/hemispec-logo-wordmark.svg" alt="HemiSpec" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cognomicslab/HemiSpec/main/docs/assets/images/hemispec-logo-wordmark-dark.svg">
+    <img src="https://raw.githubusercontent.com/cognomicslab/HemiSpec/main/docs/assets/images/hemispec-logo-wordmark.svg" alt="HemiSpec" width="420">
   </picture>
 </p>
 
@@ -11,13 +11,13 @@
 </p>
 
 <p align="center">
-  <a href="https://mqqq333.github.io/HemiSpec/"><img src="https://img.shields.io/badge/docs-MkDocs-111318" alt="Documentation"></a>
-  <a href="https://github.com/mqqq333/HemiSpec/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-C4221A" alt="License: MIT"></a>
+  <a href="https://cognomicslab.github.io/HemiSpec/"><img src="https://img.shields.io/badge/docs-MkDocs-111318" alt="Documentation"></a>
+  <a href="https://github.com/cognomicslab/HemiSpec/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-C4221A" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.9%2B-111318" alt="Python 3.9+">
 </p>
 
 <p align="center">
-  <em>By the WeChat channel <strong>阿瞒的脑洞 / A MAN'S BRAINHOLE</strong>.</em>
+  <em>By the WeChat channel <strong>阿瞒的脑洞 / A MAN'S BRAINHOLE</strong> · <a href="https://github.com/cognomicslab">Cognomics Lab @ZJU</a></em>
 </p>
 
 HemiSpec is a research-software toolkit for generating reconstruction-derived hemispheric maps from T1-weighted structural MRI. It packages a reproducible path from **preprocessed gray-matter (GM) maps** to bilateral **ANS/RNS maps**, optional ROI tables, and validation outputs.
@@ -25,7 +25,7 @@ HemiSpec is a research-software toolkit for generating reconstruction-derived he
 > **Scientific attribution.** The cross-hemispheric deep generation network (DGN) framework and the ANS/RNS metrics were introduced by Wang et al. (2024). HemiSpec is the software, documentation, packaging, and downstream-workflow layer built around that published method; it does not claim authorship of the original DGN or ANS/RNS definitions.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mqqq333/HemiSpec/v0.2.0/docs/assets/figures/hemispec-study-design.png" alt="HemiSpec study design overview" width="100%">
+  <img src="https://raw.githubusercontent.com/cognomicslab/HemiSpec/main/docs/assets/figures/hemispec-study-design.png" alt="HemiSpec study design overview" width="100%">
 </p>
 
 The schematic illustrates the method and possible downstream analyses. HemiSpec implements ANS/RNS map generation and optional hemisphere/TRT validation; behavioral-phenotype modeling is not a built-in workflow.
@@ -82,15 +82,15 @@ The DGN-ready output is:
 derivatives/sub-001_GM_masked.nii.gz
 ```
 
-See the detailed [Input and preprocessing guide](https://mqqq333.github.io/HemiSpec/input-preprocessing/) before running real MRI data.
+See the detailed [Input and preprocessing guide](https://cognomicslab.github.io/HemiSpec/input-preprocessing/) before running real MRI data.
 
 ## Install
 
-This README documents the current `main` source checkout. The archived `v0.1.0` release predates the synthetic `quickstart` command and automatic model-cache downloads. The PyPI project is not public yet. Use the source checkout for the commands below, in the Python/conda environment that provides PyTorch:
+This README documents version `0.3.0` and the current `main` branch. The [v0.3.0 release](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0) has a Windows GUI, a Windows CLI, and a Python wheel. None of them contains PyTorch or the model files. The PyPI project is not public yet. To run the models, use the source checkout below, in the Python/conda environment that provides PyTorch:
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"
@@ -99,7 +99,7 @@ hemispec models
 hemispec --help
 ```
 
-Record the Git commit with your analysis: the source package reports `0.2.0`, but a `main` checkout after that release can differ from it, so the version string alone does not identify the exact code. Git LFS must retrieve the actual checkpoint and classifier files, not just pointer files. Use the local checkout for classifier assets; see [Data and models](https://mqqq333.github.io/HemiSpec/data-and-models/) for current download limitations.
+Record the Git commit with your analysis: the source package reports `0.3.0`, but a `main` checkout after that release can differ from it, so the version string alone does not identify the exact code. Git LFS must retrieve the actual checkpoint and classifier files, not just pointer files. Use the local checkout for classifier assets; see [Data and models](https://cognomicslab.github.io/HemiSpec/data-and-models/) for current download limitations.
 
 ## Run the standard bilateral workflow
 
@@ -110,7 +110,7 @@ hemispec workflow \
   --no-roi-table
 ```
 
-Use a new output directory for each run. This example needs no atlas. To export ROI tables or run the released Glasser-based classifier, supply the compatible atlas described in [Quick start](https://mqqq333.github.io/HemiSpec/quickstart/).
+Use a new output directory for each run. This example needs no atlas. To export ROI tables or run the released Glasser-based classifier, supply the compatible atlas described in [Quick start](https://cognomicslab.github.io/HemiSpec/quickstart/).
 
 Or launch the GUI from the same environment:
 
@@ -150,7 +150,7 @@ In HemiSpec public terminology:
 - **ANS** means **absolute neuroanatomical specificity**.
 - **RNS** means **relative neuroanatomical specificity**.
 
-HemiSpec-specific software, release, and downstream-study citations should be added separately when their public archival records are available. See the full [citation guidance](https://mqqq333.github.io/HemiSpec/citation/).
+HemiSpec-specific software, release, and downstream-study citations should be added separately when their public archival records are available. See the full [citation guidance](https://cognomicslab.github.io/HemiSpec/citation/).
 
 ## Repository layout
 
@@ -179,14 +179,15 @@ python -m mkdocs build --strict
 
 ## Release artifacts
 
-GitHub Release v0.1.0 contains archived/fallback Windows and Python artifacts:
+The [v0.3.0 release](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0) contains:
 
-- https://github.com/mqqq333/HemiSpec/releases/tag/v0.1.0
-- `HemiSpec-CLI-v0.1.0-win64.exe`
-- `HemiSpec-GUI-v0.1.0-win64.zip`
-- `hemispec_toolkit-0.1.0-py3-none-any.whl`
-- `hemispec_toolkit-0.1.0.tar.gz`
+- `HemiSpec-GUI-v0.3.0-win64.zip`: Windows GUI; unzip it and run `hemispec_gui/hemispec_gui.exe`
+- `HemiSpec-CLI-v0.3.0-win64.exe`: Windows command line
+- `hemispec_toolkit-0.3.0-py3-none-any.whl` and `hemispec_toolkit-0.3.0.tar.gz`: Python packages
+- `HemiSpec-v0.3.0-SHA256SUMS.txt`: checksums
+
+The first public beta, v0.1.0, is archived at https://github.com/mqqq333/HemiSpec/releases/tag/v0.1.0.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/mqqq333/HemiSpec/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/cognomicslab/HemiSpec/blob/main/LICENSE).

@@ -1,6 +1,6 @@
 # 模型驱动 DGN 工作流
 
-PyPI 项目尚未公开。本页面向从 `main` 获取的当前源码检出；旧版本可从 [GitHub Releases 页面](https://github.com/mqqq333/HemiSpec/releases)获取。
+PyPI 项目尚未公开。本页面向从 `main` 获取的当前源码检出；打包好的版本见 [GitHub Releases 页面](https://github.com/cognomicslab/HemiSpec/releases)。
 
 本页记录使用 `assets/models/` 下由 Git LFS 追踪的可复用参数运行 HemiSpec 的当前模型驱动工作流。不分发真实 MRI 输入和生成输出。
 
@@ -14,7 +14,7 @@ PyPI 项目尚未公开。本页面向从 `main` 获取的当前源码检出；�
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"

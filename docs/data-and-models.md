@@ -11,7 +11,7 @@ Use a current source checkout with Git LFS:
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[model,classifier]"
@@ -22,7 +22,7 @@ The DGN checkpoints and classifier bundles are then available under `assets/mode
 
 ## Current cache-download boundary
 
-Current `main` can download missing DGN checkpoints into the per-user cache from files tracked by Git LFS on the repository's `main` branch. These downloads come from GitHub's media endpoint, not from the archived `v0.1.0` GitHub Release assets. The current classifier cache download is incomplete because its required `feature_names.csv` media URLs return HTTP 404; use the classifier files from a Git-LFS checkout or an explicit local classifier directory instead. Downloaded DGN files are stored under `HEMISPEC_MODEL_CACHE` when set, otherwise under the platform-specific user cache.
+Current `main` can download missing DGN checkpoints into the per-user cache from files tracked by Git LFS on the repository's `main` branch. These downloads come from GitHub's media endpoint, not from the GitHub Release assets. The current classifier cache download is incomplete because its required `feature_names.csv` media URLs return HTTP 404; use the classifier files from a Git-LFS checkout or an explicit local classifier directory instead. Downloaded DGN files are stored under `HEMISPEC_MODEL_CACHE` when set, otherwise under the platform-specific user cache.
 
 The archived `v0.1.0` wheel does not contain the current model downloader. The PyPI project is not public, so `pip install hemispec-toolkit` is not a current installation instruction.
 

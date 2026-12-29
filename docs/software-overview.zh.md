@@ -1,6 +1,6 @@
 # 软件概述
 
-HemiSpec 被组织为软件包优先的生态系统，而非一组独立脚本。当前文档面向从 `main` 安装源码；旧版本保留在 [GitHub Releases 页面](https://github.com/mqqq333/HemiSpec/releases)，PyPI 项目尚未公开。Python 包是主要产物；CLI 和 GUI 入口点均基于同一公开 API 构建。
+HemiSpec 被组织为软件包优先的生态系统，而非一组独立脚本。当前文档面向从 `main` 安装源码；打包好的版本见 [GitHub Releases 页面](https://github.com/cognomicslab/HemiSpec/releases)，PyPI 项目尚未公开。Python 包是主要产物；CLI 和 GUI 入口点均基于同一公开 API 构建。
 
 <figure markdown="span" class="hs-wide">
   ![HemiSpec 工作流：用一侧半球重建另一侧，与实际图像比较，得到 ANS 与 RNS 图](assets/figures/hemispec-workflow-light-zh.svg){ .hs-on-light width="100%" }

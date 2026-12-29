@@ -1,6 +1,6 @@
 # 安装
 
-本文档支持的公开安装方式面向当前 `main` 源码树。软件包元数据显示版本 `0.2.0`，`main` 包含旧 `v0.1.0` 标签及其归档软件包中没有的功能。`hemispec-toolkit` 项目当前尚未在 PyPI 公开。
+本页对应 `0.3.0` 版本和当前 `main` 源码树。要运行模型，请从源码安装。[v0.3.0 发布](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0)另外提供 Windows GUI、Windows 命令行程序和 wheel，其中不含 PyTorch 和模型文件，见[发布产物](release-artifacts.md)。`hemispec-toolkit` 项目当前尚未在 PyPI 公开。
 
 ## 推荐的源码安装
 
@@ -8,7 +8,7 @@
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"

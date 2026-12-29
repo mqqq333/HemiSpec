@@ -3,10 +3,10 @@ title: "HemiSpec: Reconstruction-derived Hemispheric Specificity"
 message: "If you use HemiSpec, cite the software release and the original ANS/RNS framework paper listed below."
 type: software
 license: MIT
-repository-code: "https://github.com/mqqq333/HemiSpec"
-url: "https://mqqq333.github.io/HemiSpec/"
-version: "0.2.0"
-date-released: 2026-11-04
+repository-code: "https://github.com/cognomicslab/HemiSpec"
+url: "https://cognomicslab.github.io/HemiSpec/"
+version: "0.3.0"
+date-released: 2026-12-29
 authors:
   - family-names: "Ma"
     given-names: "Qi"

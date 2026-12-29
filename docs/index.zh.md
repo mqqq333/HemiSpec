@@ -96,8 +96,8 @@ hide:
 <div><h3>不在范围</h3><ul class="hs-list hs-list--dash"><li><span>将原始 T1 加权图像直接作为 DGN 输入</span></li><li><span>将行为表型建模作为内置命令</span></li><li><span>对合成 quickstart 输出作解剖学解释</span></li><li><span>未发表的研究结果</span></li></ul></div>
 </div>
 <div class="hs-limits__note">
-<p><strong>文档对应版本。</strong>本站记录当前 <code>main</code> 源码检出；归档 <code>v0.1.0</code> 发行包早于本站部分命令。</p>
+<p><strong>文档对应版本。</strong>本站对应 <code>0.3.0</code> 版本和当前 <code>main</code> 源码检出；归档 <code>v0.1.0</code> 发行包早于本站部分命令。</p>
 <p><strong>运行。</strong>每次运行应使用新的或空的输出目录。输出文件夹非空时，GUI 会弹窗提醒，可选择继续或取消，继续运行可能覆盖已有文件；在命令行中，<code>hemispec quickstart</code> 遇到非空 <code>--out-dir</code> 时会拒绝运行，除非传入 <code>--force</code>（该选项会删除并重新生成该目录）；<code>hemispec workflow</code> 与各单步命令不做此检查，请自行选择新文件夹。</p>
 </div>
-<p class="site-credits">HemiSpec · 由 <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> 出品 · <a href="https://github.com/cognomicslab">Cognomics Lab @ZJU</a> · 源码：<a href="https://github.com/mqqq333/HemiSpec">github.com/mqqq333/HemiSpec</a> · 文档基于 <a href="https://squidfunk.github.io/mkdocs-material/">Material for MkDocs</a> 构建。</p>
+<p class="site-credits">HemiSpec · 由 <strong>阿瞒的脑洞 · A MAN'S BRAINHOLE</strong> 出品 · <a href="https://github.com/cognomicslab">Cognomics Lab @ZJU</a> · 源码：<a href="https://github.com/cognomicslab/HemiSpec">github.com/cognomicslab/HemiSpec</a> · 文档基于 <a href="https://squidfunk.github.io/mkdocs-material/">Material for MkDocs</a> 构建。</p>
 </div>

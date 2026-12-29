@@ -8,7 +8,7 @@ Install the current GUI from a Git LFS source checkout of `main`:
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"
@@ -16,7 +16,7 @@ git rev-parse HEAD
 hemispec-gui
 ```
 
-Record the printed commit hash with the analysis. The PyPI project is not public, and this guide does not use the archived v0.1.0 wheel. Older versions remain available on the [GitHub Releases page](https://github.com/mqqq333/HemiSpec/releases).
+Record the printed commit hash with the analysis. The PyPI project is not public, and this guide does not use the archived v0.1.0 wheel. Packaged releases are on the [GitHub Releases page](https://github.com/cognomicslab/HemiSpec/releases).
 
 ## Before opening the GUI
 

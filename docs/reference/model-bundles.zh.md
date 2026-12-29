@@ -4,7 +4,7 @@ HemiSpec 通过 Git LFS 在 `assets/models/` 下追踪可复用模型参数。�
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[model,classifier]"

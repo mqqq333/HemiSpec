@@ -1,6 +1,21 @@
 # Release artifacts
 
-This page separates the archived `v0.1.0` GitHub Release from the current `main` source tree. The current source tree reports package version `0.2.0` and the archived release reports `0.1.0`, so they do not have the same feature set. The `hemispec-toolkit` project is **not currently public on PyPI**.
+This page describes the current `v0.3.0` GitHub Release and the archived `v0.1.0` one. The `hemispec-toolkit` project is **not currently public on PyPI**.
+
+## v0.3.0 artifacts
+
+The [v0.3.0 GitHub Release](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.0) provides:
+
+```text
+HemiSpec-GUI-v0.3.0-win64.zip                    Windows GUI folder; run hemispec_gui/hemispec_gui.exe
+HemiSpec-CLI-v0.3.0-win64.exe                    Windows CLI executable
+hemispec_toolkit-0.3.0-py3-none-any.whl          Python wheel
+hemispec_toolkit-0.3.0.tar.gz                    source distribution
+HemiSpec-v0.3.0-SHA256SUMS.txt                   checksums
+HemiSpec-v0.3.0-RELEASE_ARTIFACTS.txt            release manifest
+```
+
+The packages do not contain PyTorch, the model files, or an atlas. To run the models, use a source checkout in an environment with PyTorch; see [Installation](installation.md).
 
 ## Archived v0.1.0 artifacts
 
@@ -26,7 +41,7 @@ The archived `v0.1.0` tag does not contain the current synthetic quickstart or `
 
 ```bash
 git lfs install
-git clone https://github.com/mqqq333/HemiSpec.git
+git clone https://github.com/cognomicslab/HemiSpec.git
 cd HemiSpec
 git lfs pull
 python -m pip install -e ".[gui,model,classifier]"
