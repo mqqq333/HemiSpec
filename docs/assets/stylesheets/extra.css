@@ -828,10 +828,6 @@ body:has(.hs-home) {
   margin-top: 0;
 }
 
-.md-main__inner:has(.hs-home) .md-sidebar {
-  display: none;
-}
-
 .md-content:has(.hs-home) {
   max-width: none;
 }

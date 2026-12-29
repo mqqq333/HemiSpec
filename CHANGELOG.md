@@ -4,6 +4,10 @@ All notable changes to HemiSpec will be recorded here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The menu on the documentation home page opens again on phones, tablets, and narrow windows.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added
