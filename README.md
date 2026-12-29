@@ -184,7 +184,7 @@ The [v0.3.0 release](https://github.com/cognomicslab/HemiSpec/releases/tag/v0.3.
 - `HemiSpec-GUI-v0.3.0-win64.zip`: Windows GUI; unzip it and run `hemispec_gui/hemispec_gui.exe`
 - `HemiSpec-CLI-v0.3.0-win64.exe`: Windows command line
 - `hemispec_toolkit-0.3.0-py3-none-any.whl` and `hemispec_toolkit-0.3.0.tar.gz`: Python packages
-- `HemiSpec-v0.3.0-SHA256SUMS.txt`: checksums
+- `HemiSpec-v0.3.0-SHA256SUMS.txt` and `HemiSpec-v0.3.0-RELEASE_ARTIFACTS.txt`: checksums and release manifest
 
 The first public beta, v0.1.0, is archived at https://github.com/mqqq333/HemiSpec/releases/tag/v0.1.0.
 

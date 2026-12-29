@@ -48,7 +48,7 @@ python -m pip install -e ".[gui,model,classifier]"
 git rev-parse HEAD
 ```
 
-Record the commit hash with each analysis because the package version alone does not distinguish the current source from the archived tag. Use the classifier assets in the Git-LFS checkout or an explicitly configured local directory.
+Record the commit hash with each analysis because the package version alone does not distinguish the current source from the tagged release. Use the classifier assets in the Git-LFS checkout or an explicitly configured local directory.
 
 ## Scientific attribution
 
