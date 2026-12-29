@@ -9,6 +9,7 @@ All notable changes to HemiSpec will be recorded here.
 - GUI run area with a coronal brain section that is colored in as scans finish, one count per hemisphere, and a step rail that covers every workflow step, including the classifier and test–retest steps.
 - GUI warning above the Run button for the most serious environment problem.
 - HemiSpec logo: two hemispheres, each with one voxel that the other side cannot predict. It replaces the channel logo on the site, in the README, and as the program icon. The channel logo stays in the credit line.
+- Logo and name of Cognomics Lab @ZJU in the credits on the home page.
 
 ### Changed
 
